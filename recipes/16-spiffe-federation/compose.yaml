@@ -1,0 +1,151 @@
+# Recipe 16: two independent SPIFFE trust domains (SPIRE) and their example workloads.
+#
+# Only SPIFFE lives here. The DNSid local registry is owned by the `dnsid` CLI (`dnsid local up`), and the
+# two DNSid processes run on the host: Rackloria's binding publisher under `dnsid local run`, and Acme's
+# federation controller with only public verification inputs. They reach SPIRE through
+# scripts/spire-server.sh.
+#
+# Run through the Makefile (bootstrap / run / verify / clean): bootstrap mints the agents' join tokens
+# and writes their trust bundles before the agents start.
+#
+# Hardening (all services): non-root uid, cap_drop ALL, no-new-privileges, read-only root FS,
+# no Docker socket, no host PID namespace, host ports bound to 127.0.0.1 only.
+name: recipe16-spiffe
+
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: ["/tmp"]
+  platform: linux/amd64
+  logging:
+    driver: json-file
+    options: {max-size: "1m", max-file: "3"}
+
+x-health: &health
+  interval: 30s
+  start_period: 120s
+  start_interval: 2s
+  timeout: 5s
+  retries: 40
+
+x-server: &server
+  <<: *hardening
+  image: recipe16-spiffe/spire-server:dev
+  command: ["-config", "/opt/spire/conf/server/server.conf"]
+  healthcheck:
+    <<: *health
+    test: ["CMD", "/opt/spire/bin/spire-server", "healthcheck", "-socketPath", "/run/spire/server/api.sock"]
+
+x-agent: &agent
+  <<: *hardening
+  image: recipe16-spiffe/spire-agent:dev
+  command: ["-config", "/opt/spire/conf/agent/agent.conf", "-expandEnv"]
+  healthcheck:
+    <<: *health
+    test: ["CMD", "/opt/spire/bin/spire-agent", "healthcheck", "-socketPath", "/run/spire/agent/public/api.sock"]
+
+x-workload: &workload
+  <<: *hardening
+  image: recipe16-spiffe/workload:dev
+  healthcheck:
+    <<: *health
+    test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+
+services:
+  # ------------------------------------------------------------------ Acme (acme.test)
+  acme-server:
+    <<: *server
+    build: ./images/spire-server
+    volumes:
+      - ./spire/acme/server.conf:/opt/spire/conf/server/server.conf:ro
+      - acme-server-data:/opt/spire/data/server
+      - acme-server-admin:/run/spire/server       # admin API socket (writable dir on a read-only root)
+
+  acme-agent:
+    <<: *agent
+    build: ./images/spire-agent
+    environment:
+      JOIN_TOKEN: "${ACME_JOIN_TOKEN:-}"
+    depends_on:
+      acme-server: {condition: service_healthy}
+    volumes:
+      - ./spire/acme/agent.conf:/opt/spire/conf/agent/agent.conf:ro
+      - ./.state/acme/bootstrap:/opt/spire/conf/bootstrap:ro
+      - acme-agent-data:/opt/spire/data/agent
+      - acme-agent-sock:/run/spire/agent/public
+
+  acme-inventory:
+    <<: *workload
+    build: ./workloads
+    user: "10002:10002"              # selected by unix:uid:10002 -> spiffe://acme.test/inventory
+    pid: "service:acme-agent"        # shares ONLY the Acme agent's PID namespace
+    depends_on:
+      acme-agent: {condition: service_healthy}
+    environment:
+      ROLE: inventory
+      ALLOW_IDS: spiffe://acme.test/purchasing
+      SPIFFE_ENDPOINT_SOCKET: unix:///run/spire/agent/public/api.sock
+    ports: ["127.0.0.1:18081:8080"]
+    volumes: [acme-agent-sock:/run/spire/agent/public:ro]
+
+  acme-purchasing:
+    <<: *workload
+    user: "10001:10001"              # selected by unix:uid:10001 -> spiffe://acme.test/purchasing
+    pid: "service:acme-agent"
+    depends_on:
+      acme-agent: {condition: service_healthy}
+      acme-inventory: {condition: service_healthy}
+      rackloria-supplier-api: {condition: service_healthy}
+    environment:
+      ROLE: purchasing
+      TARGETS: >-
+        inventory|https://acme-inventory:8443/v1/stock?sku=USB-C-CABLE-1M|spiffe://acme.test/inventory,
+        supplier|https://rackloria-supplier-api:8443/v1/quote?sku=USB-C-CABLE-1M&qty=10|spiffe://rackloria.test/supplier-api
+      SPIFFE_ENDPOINT_SOCKET: unix:///run/spire/agent/public/api.sock
+    ports: ["127.0.0.1:18080:8080"]
+    volumes: [acme-agent-sock:/run/spire/agent/public:ro]
+
+  # ------------------------------------------------------------------ Rackloria (rackloria.test)
+  rackloria-server:
+    <<: *server
+    ports: ["127.0.0.1:18443:8443"]               # Rackloria's SPIFFE bundle endpoint
+    volumes:
+      - ./spire/rackloria/server.conf:/opt/spire/conf/server/server.conf:ro
+      - rackloria-server-data:/opt/spire/data/server
+      - rackloria-server-admin:/run/spire/server
+
+  rackloria-agent:
+    <<: *agent
+    environment:
+      JOIN_TOKEN: "${RACKLORIA_JOIN_TOKEN:-}"
+    depends_on:
+      rackloria-server: {condition: service_healthy}
+    volumes:
+      - ./spire/rackloria/agent.conf:/opt/spire/conf/agent/agent.conf:ro
+      - ./.state/rackloria/bootstrap:/opt/spire/conf/bootstrap:ro
+      - rackloria-agent-data:/opt/spire/data/agent
+      - rackloria-agent-sock:/run/spire/agent/public
+
+  rackloria-supplier-api:
+    <<: *workload
+    user: "10003:10003"              # selected by unix:uid:10003 -> spiffe://rackloria.test/supplier-api
+    pid: "service:rackloria-agent"
+    depends_on:
+      rackloria-agent: {condition: service_healthy}
+    environment:
+      ROLE: supplier-api
+      ALLOW_IDS: spiffe://acme.test/purchasing
+      SPIFFE_ENDPOINT_SOCKET: unix:///run/spire/agent/public/api.sock
+    ports: ["127.0.0.1:18082:8080"]
+    volumes: [rackloria-agent-sock:/run/spire/agent/public:ro]
+
+volumes:
+  acme-server-data: {}
+  acme-server-admin: {}
+  acme-agent-data: {}
+  acme-agent-sock: {}
+  rackloria-server-data: {}
+  rackloria-server-admin: {}
+  rackloria-agent-data: {}
+  rackloria-agent-sock: {}
