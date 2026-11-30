@@ -31,4 +31,4 @@ matching the rest of the repository. Do not copy code or text from sources under
 ## Security
 
 Recipes are examples, not production deployments. Still, if you find something in a recipe that
-would lead a reader into an insecure setup, report it per `SECURITY.md` rather than in a public issue.
+would lead a reader into an insecure setup, report it per [the security policy](https://github.com/dnsid-ai/dnsid-cookbook/security/policy) rather than in a public issue.
