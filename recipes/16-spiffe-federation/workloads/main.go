@@ -4,8 +4,8 @@
 //
 //	inventory     Acme internal HTTPS API  (mTLS; authorizes ALLOW_IDS)
 //	supplier-api  Rackloria HTTPS API      (mTLS; authorizes ALLOW_IDS)
-//	purchasing    Acme client that probes TARGETS (name|url|expected-spiffe-id, comma-separated)
-//	              and reports results on a status port
+//	purchasing    Acme client: POST /probe connects to each of TARGETS (name|url|expected-spiffe-id,
+//	              comma-separated) twice, over a brand-new connection and over one long-lived connection
 //
 // Layers are kept distinct in every result:
 //
@@ -245,8 +245,6 @@ func purchasing(src *workloadapi.X509Source) {
 		t.resetHeld(src)
 		ts = append(ts, t)
 	}
-	var mu sync.Mutex
-	last := map[string]probeOut{}
 	probeAll := func() map[string]probeOut {
 		out := map[string]probeOut{}
 		for _, t := range ts {
@@ -255,23 +253,8 @@ func purchasing(src *workloadapi.X509Source) {
 				"new_layer", out[t.Name].New.Layer, "new_detail", out[t.Name].New.Detail,
 				"held_ok", out[t.Name].Held.OK, "held_detail", out[t.Name].Held.Detail)
 		}
-		mu.Lock()
-		for k, v := range out {
-			last[k] = v
-		}
-		mu.Unlock()
 		return out
 	}
-	iv, err := time.ParseDuration(env("INTERVAL", "2s"))
-	if err != nil || iv <= 0 {
-		iv = 2 * time.Second
-	}
-	go func() {
-		for {
-			probeAll()
-			time.Sleep(iv)
-		}
-	}()
 	extra := http.NewServeMux()
 	extra.HandleFunc("/probe", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
@@ -291,13 +274,7 @@ func purchasing(src *workloadapi.X509Source) {
 		writeJSON(w, http.StatusOK, map[string]any{"held": "reset"})
 	})
 	statusServer(func() any {
-		mu.Lock()
-		defer mu.Unlock()
-		cp := map[string]probeOut{}
-		for k, v := range last {
-			cp[k] = v
-		}
-		return map[string]any{"role": "purchasing", "svid": svidID(src), "targets": ts, "results": cp}
+		return map[string]any{"role": "purchasing", "svid": svidID(src), "targets": ts}
 	}, extra)
 }
 

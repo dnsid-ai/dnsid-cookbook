@@ -1,116 +1,93 @@
 #!/usr/bin/env bash
-# make bootstrap: bring up everything the three acts need. Idempotent; safe to re-run.
-#   1. the DNSid local registry, through the dnsid CLI only (isolated --state inside this recipe)
-#   2. two SPIRE trust domains (acme.test, rackloria.test), their agents, entries and workloads
-#   3. Acme's DNSid federation controller, with its policy, pins, log trust policy and checkpoint store
-# Rackloria's binding publisher is NOT started here: publishing is Act 2.
+# make bootstrap: a fresh, one-shot setup for the three acts.
+#
+# Every run starts over. It removes this recipe's own previous resources (its Compose project, its
+# DNSid Local instance in .dnsid-local/, and .state/), then builds everything again and issues a NEW
+# federation signer for Rackloria. This deliberate reset is the only place a signer is ever issued:
+# once Act 3 revokes it, nothing replaces it until you run bootstrap again.
+#
+# Nothing outside this recipe is changed. If another checkout owns the Compose project, bootstrap stops
+# before changing anything. Port conflicts are checked after the reset, so they stop the setup but not the
+# reset of this recipe's own previous run.
 set -euo pipefail
-# shellcheck source=SCRIPTDIR/lib.sh
+# shellcheck source=scripts/lib.sh
 . "$(dirname "$0")/lib.sh"
-trap 'printf "ERROR unexpected failure at scripts/bootstrap.sh:%s\n" "$LINENO" >&2; dump_logs' ERR
+t0=$(date +%s)
 
-info "Compose project ${PROJECT} (per-checkout; scripts/paths.py)"
-legacy_stack_check || die "LEGACY STACK: another Compose project of this recipe is running (see above); nothing was started"
-ok "no running containers of the legacy project ${LEGACY_PROJECT} (or it was selected explicitly)"
-
-info "DNSid local registry (dnsid CLI, state: ${DNSID_LOCAL_STATE#"$ROOT"/})"
-dnsid local up --zone test --state "$DNSID_LOCAL_STATE" \
-  --registry-port "$DNSID_LOCAL_REGISTRY_PORT" --dns-port "$DNSID_LOCAL_DNS_PORT" \
-  --proxy-port "$DNSID_LOCAL_PROXY_PORT" >/dev/null || die "dnsid local up failed"
-ok "local registry up"
-
-info "Python environment and image inputs"
-(cd "$ROOT" && uv sync --frozen -q) || die "uv sync failed"
-mkdir -p "$STATE/acme/bootstrap" "$STATE/rackloria/bootstrap" "$STATE/dnsid" "$STATE/controller/data" "$STATE/build"
-chmod 750 "$STATE" "$STATE/dnsid" "$STATE/controller"
-chmod 2770 "$STATE/controller/data"   # the controller (uid 1000, in the host user's group) writes here
-set_env_var HOST_GID "$(id -g)"
-(cd "$ROOT" && uv export --frozen --no-dev --group image-build --no-emit-project --format requirements-txt \
-  -q -o "$STATE/build/requirements.txt") || die "uv export failed"
-ok "dependencies exported from uv.lock (hash-pinned; dnsid at its locked commit)"
-
-info "building images (SPIRE, workloads, dnsidfed; versions pinned in images/*/Dockerfile and workloads/)"
-dc build -q || die "image build failed"
-
-info "SPIRE servers: two independent trust domains"
-dc up -d --wait acme-server rackloria-server || die "SPIRE servers did not become healthy"
-for org in acme rackloria; do
-  spire_server $org bundle show > "$STATE/$org/bootstrap/bundle.crt" || die "bundle show ($org) failed"
-done
-ok "agent bootstrap bundles written (each agent trusts only its own server)"
-if ! spire_server rackloria bundle list -id spiffe://acme.test >/dev/null 2>&1; then
-  spire_server acme bundle show -format spiffe | spire_server rackloria bundle set -format spiffe -id spiffe://acme.test >/dev/null \
-    || die "seeding Acme's bundle into Rackloria failed"
-fi
-ok "Rackloria trusts Acme through standard SPIFFE federation (not DNSid-gated)"
-
-info "SPIRE agents (join-token node attestation)"
-for org in acme rackloria; do
-  cid=$(dc ps -q "$org-agent" 2>/dev/null || true)
-  if [ -n "$cid" ] && [ "$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{end}}' "$cid" 2>/dev/null)" = healthy ]; then
-    ok "$org agent already attested"
-  else
-    tok=$(spire_server $org token generate -spiffeID "spiffe://$org.test/node/agent" -ttl 600 | awk '{print $2}')
-    [ -n "$tok" ] || die "join token generation failed ($org)"
-    set_env_var "$(printf '%s' "$org" | tr '[:lower:]' '[:upper:]')_JOIN_TOKEN" "$tok"
-    ok "$org join token minted (stored in .state/compose.env)"
+step "preflight: tools, conflicting resources and ports"
+for tool in docker dnsid uv dig curl; do command -v "$tool" >/dev/null || die "$tool is required"; done
+docker info >/dev/null 2>&1 || die "the Docker daemon is not reachable"
+check_project_owner
+reset_recipe
+ok "previous recipe-local state removed (Compose project $PROJECT, .dnsid-local/, .state/)"
+for port in $RECIPE_PORTS; do
+  if (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then
+    die "port $port is in use outside this recipe (containers: $(docker ps --filter "publish=$port" \
+      --format '{{.Names}}' | tr '\n' ' ')). Stop it and run make bootstrap again."
   fi
 done
+ok "ports free: $RECIPE_PORTS"
+
+step "DNSid Local: this recipe's own local registry (.dnsid-local/)"
+mkdir -p "$DNSID_STATE"
+printf '%s\n' 'zone: test' 'defaults:' "  registryUrl: http://localhost:$DNSID_LOCAL_REGISTRY_PORT" \
+  "  proxyPort: \"$DNSID_LOCAL_PROXY_PORT\"" 'agents: {}' > "$DNSID_STATE/config.yml"
+out=$(dnsid local up --zone test --state "$DNSID_STATE" 2>&1) || { say "$out"; die "dnsid local up failed"; }
+ok "local registry up (registry :$DNSID_LOCAL_REGISTRY_PORT, DNS :$DNSID_LOCAL_DNS_PORT, HTTPS proxy :443)"
+(cd "$R" && uv sync --frozen -q) || die "uv sync failed"
+ok "Python environment (.venv) matches uv.lock"
+
+step "SPIRE: two independent trust domains, acme.test and rackloria.test"
+mkdir -p "$OUT/acme/bootstrap" "$OUT/rackloria/bootstrap"
+(umask 077 && : > "$OUT/compose.env")
+dc build -q || die "image build failed"
+dc up -d --wait acme-server rackloria-server || die "SPIRE servers did not become healthy"
+for org in acme rackloria; do
+  spire "$org" bundle show > "$OUT/$org/bootstrap/bundle.crt"   # each agent trusts only its own server
+done
+# Rackloria -> Acme trust is ordinary SPIFFE federation, deliberately NOT gated by DNSid in this recipe.
+spire acme bundle show -format spiffe | spire rackloria bundle set -format spiffe -id spiffe://acme.test >/dev/null
+for org in acme rackloria; do
+  token=$(spire "$org" token generate -spiffeID "spiffe://$org.test/node/agent" -ttl 600 | awk '{print $2}')
+  [ -n "$token" ] || die "join token generation failed ($org)"
+  echo "$(echo "$org" | tr '[:lower:]' '[:upper:]')_JOIN_TOKEN=$token" >> "$OUT/compose.env"
+done
 dc up -d --wait acme-agent rackloria-agent || die "SPIRE agents did not become healthy"
-
-# ensure_entry (scripts/lib.sh): verified-idempotent; never overwrites or deletes a registration.
-ensure_entry acme spiffe://acme.test/inventory 10002
-# purchasing is the policy's only federated entry (config/federation-policy.template.toml): once the controller
-# has ALLOWed, it carries rackloria.test in federatesWith, so a re-run accepts that one controller-managed domain.
-# This only lets bootstrap continue; trust still needs the controller's verified bundle, re-checked every cycle.
-ensure_entry acme spiffe://acme.test/purchasing 10001 "" rackloria.test
-ensure_entry rackloria spiffe://rackloria.test/supplier-api 10003 spiffe://acme.test
-
-info "workloads"
+ok "servers and agents healthy (join-token attestation)"
+spire acme entry create -parentID spiffe://acme.test/node/agent -spiffeID spiffe://acme.test/inventory \
+  -selector unix:uid:10002 >/dev/null
+spire acme entry create -parentID spiffe://acme.test/node/agent -spiffeID spiffe://acme.test/purchasing \
+  -selector unix:uid:10001 >/dev/null
+spire rackloria entry create -parentID spiffe://rackloria.test/node/agent \
+  -spiffeID spiffe://rackloria.test/supplier-api -selector unix:uid:10003 -federatesWith spiffe://acme.test >/dev/null
+ok "workload entries: acme.test/inventory, acme.test/purchasing, rackloria.test/supplier-api"
 dc up -d --wait acme-inventory rackloria-supplier-api acme-purchasing || die "workloads did not become healthy"
-wait_until 60 "purchasing to receive its SVID" sh -c "curl -sf $(url purchasing)/status | grep -q spiffe://acme.test/purchasing"
-ok "purchasing holds spiffe://acme.test/purchasing"
+wait_for 60 "purchasing's SVID" sh -c "curl -sf http://127.0.0.1:$PURCHASING_PORT/status | grep -q spiffe://acme.test/purchasing" \
+  || die "purchasing did not receive its SVID"
+ok "workloads up; purchasing holds spiffe://acme.test/purchasing"
 
-info "DNSid layer: Acme's federation controller"
-nd=$(dnsid_local_network) || die "could not find a unique in-network resolver for this recipe's local registry"
-set_env_var DNSID_LOCAL_NETWORK "${nd%% *}"
-set_env_var DNSID_COMPOSE_DNS "${nd#* }:53"
-ca=$(id_step "local registry environment" local-env DNSID_CA_BUNDLE) || exit 1
-[ -s "$ca" ] || die "local registry root CA missing: $ca"
-set_env_var DNSID_ROOT_CA "$ca"
-# Reuses the existing signer only once it is verified ACTIVE; never replaces one. --first-enrollment lets a
-# first install (no signer, pin, checkpoint store or registry signer yet) issue the first one.
-signer=$(id_step "federation signer" ensure-active --first-enrollment) || exit 1
-ok "Rackloria federation signer: $signer (ACTIVE)"
-# Setup-time trust captures for Acme. Pinned once; never refetched per cycle. In this recipe both come from
-# the local registry (trust on first use); production obtains them out of band.
-[ -s "$STATE/dnsid/log-policy.txt" ] || id_step "log policy capture" log-policy "$STATE/dnsid/log-policy.txt" >/dev/null
-if [ -s "$STATE/dnsid/pins.json" ]; then
-  # Restart: reuse the preserved pin, and refuse if the local registry's state was replaced underneath it.
-  id_step "preserved entity-key pin check" pin --check "$STATE/dnsid/pins.json" >/dev/null
-else
-  id_step "entity-key pin capture" pin "$STATE/dnsid/pins.json" >/dev/null
-fi
-chmod 644 "$STATE/dnsid/log-policy.txt"
-ok "pinned Rackloria entity key: $(tr -d '[]" \n' < "$STATE/dnsid/pins.json")"
-sed -e "s|__PINS__|$(tr -d '\n' < "$STATE/dnsid/pins.json")|" -e "s|__DNS__|${nd#* }:53|" \
-  "$ROOT/config/federation-policy.template.toml" > "$STATE/controller/policy.toml"
-chmod 644 "$STATE/controller/policy.toml"
-if [ ! -s "$STATE/controller/admin-token" ]; then
-  "$PY" -I -c 'import secrets; print(secrets.token_urlsafe(32))' > "$STATE/controller/admin-token"
-fi
-chmod 640 "$STATE/controller/admin-token"
+step "Rackloria's federation signer: a fresh DNSid identity, $SIGNER"
+dnsid local agent ensure "$SIGNER" --state "$DNSID_STATE" --upstream "http://localhost:$PUBLISHER_PORT" -- \
+  dnsid log issue --domain "$SIGNER" > "$OUT/signer-issue.log" 2>&1 || die "issuing $SIGNER failed (.state/signer-issue.log)"
+ok "issued; its _dnsid record, keys and log entry are published by the local registry"
 
-# Trusted C2SP checkpoints: initialized ONCE, explicitly, on first install only. The controller never creates
-# its own store. If the store is missing but its journal shows an earlier initialization, that is a loss,
-# not a first start, and bootstrap stops (see README, "Recovering the checkpoint store").
-out=$(dc run --rm --no-deps acme-dnsid-controller dnsidfed.checkpoints ensure-initialized \
-      --state-dir /var/lib/dnsidfed) \
-  || die "CHECKPOINT STORE: the trusted checkpoint store is missing after an earlier initialization, its journal is unreadable, or the check could not run; refusing to continue (see message above and README, \"Recovering the checkpoint store\")"
-case "$out" in
-  *'"initialized"'*) ok "trusted checkpoint store initialized (first install)" ;;
-  *)                 ok "trusted checkpoint store present and kept (existence checked here; the controller validates it and denies with CHECKPOINT_STORE_FAILED if it is damaged)" ;;
-esac
-start_controller   # scripts/lib.sh: keeps / starts / recreates only on a stale DNSid Local network
-ok "controller enforcing"
-info "bootstrap complete"
+step "Acme's trust inputs, from public sources only"
+public=$(dnsid local env --state "$DNSID_STATE" --format json) || die "dnsid local env failed"
+dns=$(printf '%s' "$public" | json 'd["DNSID_DNS_SERVER"]')
+ca=$(printf '%s' "$public" | json 'd["DNSID_CA_BUNDLE"]')
+log_policy_url=$(printf '%s' "$public" | json 'd["DNSID_LOG_POLICY_URL"]')
+[ "${dns##*:}" = "$DNSID_LOCAL_DNS_PORT" ] || die "dnsid local env reports DNS at $dns, not this recipe's port $DNSID_LOCAL_DNS_PORT"
+# pin.py waits until the signer's _dnsid record is fully published, then pins Rackloria's entity key and
+# captures the C2SP log policy from DNSID_LOG_POLICY_URL. It sees only these three public values.
+env -i PATH="$PATH" HOME="$HOME" DNSID_DNS_SERVER="$dns" DNSID_CA_BUNDLE="$ca" DNSID_LOG_POLICY_URL="$log_policy_url" \
+  "$PY" "$R/scripts/pin.py" "$SIGNER" "$GOVERNANCE" "$OUT/trust" | sed 's/^/  ok   /' || die "trust capture failed"
+
+step "Acme's federation policy (.state/policy.toml)"
+sed -e "s|__PINS__|$(tr -d '\n' < "$OUT/trust/pins.json")|" -e "s|__DNS__|$dns|" \
+  -e "s|__LOG_POLICY__|$OUT/trust/log-policy.txt|" -e "s|__CA_BUNDLE__|$ca|" \
+  "$R/config/federation-policy.template.toml" > "$OUT/policy.toml"
+PYTHONPATH="$R/src" "$PY" -c 'import sys; from dnsidfed.policy import load_policy; load_policy(sys.argv[1])' \
+  "$OUT/policy.toml" || die "the rendered policy does not load"
+ok "rendered and loaded: trust_domain rackloria.test, governance rackloria.test, signer $SIGNER"
+
+step "bootstrap complete in $(( $(date +%s) - t0 )) s. Next: make run (watch) or make verify (assert)."

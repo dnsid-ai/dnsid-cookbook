@@ -1,23 +1,20 @@
-"""Rackloria binding publisher.
+"""Rackloria's binding publisher.
 
-    python -m dnsidfed.publisher
+Reads Rackloria's current CA keys from its own SPIRE server, signs a federation binding with its DNSid
+identity, and serves it at GET /binding.jws (plain HTTP is fine: the content is signed). It re-signs
+when the CA keys change and before the statement expires.
 
-Every few seconds reads Rackloria's CURRENT trust bundle from its own SPIRE server (admin API, the
-authoritative source), and whenever the X.509 authority set changes - or the last statement is close to
-expiry - signs a new binding statement with Rackloria's DNSid identity (agent operational key, via the
-SDK's JOSE profile) and serves it at GET /binding.jws (plain HTTP is fine: the content is signed).
+It runs under `dnsid local run <signer>`, which supplies the signer identity's DNSID_* environment and
+keys. It needs only what signing needs: the registry API key is removed from its environment.
 
-Includes every authority SPIRE publishes, including prepared-but-not-yet-active ones, so a CA rotation
-is pre-announced before the new authority is used.
-
-Environment: the DNSID_* variables of a single signer identity (never the registry API key), plus
-SPIRE_ADMIN_SOCKET, BINDING_TRUST_DOMAIN, BINDING_ENDPOINT_URL, BINDING_ENDPOINT_SPIFFE_ID.
+    BINDING_ENDPOINT_URL=... python -m dnsidfed.publisher --spire-cmd "spire-server" [--port $PORT]
 """
 from __future__ import annotations
 
+import argparse
 import json
-import logging
 import os
+import shlex
 import sys
 import threading
 import time
@@ -26,98 +23,86 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from dnsid import JoseProfile, identity_manager_from_environment
 
 from . import BINDING_TYPE
-from .binding import statement_hash, x509_authorities
-from .spire import SpireAdmin
+from .binding import x509_authorities
+from .spire import Spire
 
-log = logging.getLogger("dnsidfed.publisher")
-LIFETIME_S = 900
-RESIGN_BEFORE_S = 300
+LIFETIME_S = 900        # a statement is valid for 15 minutes ...
+RESIGN_BEFORE_S = 300   # ... and replaced 5 minutes before it expires
+
+
+def make_statement(signer: str, spki: list[str], now: int) -> dict:
+    return {"typ": BINDING_TYPE, "iss": signer, "trust_domain": os.environ["BINDING_TRUST_DOMAIN"],
+            "bundle_endpoint": {"url": os.environ["BINDING_ENDPOINT_URL"],
+                                "spiffe_id": os.environ["BINDING_ENDPOINT_SPIFFE_ID"]},
+            "x509_authorities_spki_sha256": spki, "seq": now, "iat": now, "exp": now + LIFETIME_S}
+
+
+def sign(statement: dict) -> str:
+    """Sign with this process's DNSid identity (its operational key, via the SDK's JOSE profile)."""
+    with identity_manager_from_environment() as manager:
+        return JoseProfile.from_identity_manager(manager).create_jws(json.dumps(statement, sort_keys=True).encode())
 
 
 class Publisher:
-    def __init__(self):
-        self.spire = SpireAdmin(os.environ.get("SPIRE_ADMIN_SOCKET", "/run/spire/server/api.sock"))
-        self.domain = os.environ["DNSID_DOMAIN"]
-        self.td = os.environ["BINDING_TRUST_DOMAIN"]
-        self.ep_url = os.environ["BINDING_ENDPOINT_URL"]
-        self.ep_id = os.environ["BINDING_ENDPOINT_SPIFFE_ID"]
-        self.lock = threading.Lock()
+    def __init__(self, spire: Spire, signer: str, sign_fn=sign, clock=time.time):
+        self.spire, self.signer, self.sign_fn, self.clock = spire, signer, sign_fn, clock
         self.jws: str | None = None
-        self.stmt: dict | None = None
+        self.statement: dict | None = None
         self.error: str | None = None
-        self.next_attempt = 0.0   # backoff after failed signing (each attempt is a full DNSid verification)
-        self.backoff = 5.0
-
-    def sign(self, spki: list[str]) -> None:
-        now = int(time.time())
-        stmt = {"typ": BINDING_TYPE, "iss": self.domain, "trust_domain": self.td,
-                "bundle_endpoint": {"url": self.ep_url, "spiffe_id": self.ep_id},
-                "x509_authorities_spki_sha256": spki, "seq": now, "iat": now, "exp": now + LIFETIME_S}
-        with identity_manager_from_environment() as m:  # fresh per signature
-            jws = JoseProfile.from_identity_manager(m).create_jws(json.dumps(stmt, sort_keys=True).encode())
-        with self.lock:
-            self.jws, self.stmt, self.error = jws, stmt, None
-        log.info(json.dumps({"layer": "DNSid", "msg": "binding signed", "signer": self.domain,
-                             "spki": spki, "seq": now, "hash": statement_hash(jws)}))
 
     def tick(self) -> None:
-        if time.time() < self.next_attempt:
-            return
         try:
             spki = sorted(x509_authorities(self.spire.own_bundle()))
-            with self.lock:
-                cur = self.stmt
-            if cur is None or cur["x509_authorities_spki_sha256"] != spki or \
-                    cur["exp"] - time.time() < RESIGN_BEFORE_S:
-                self.sign(spki)
-            self.backoff = 5.0
-        except Exception as exc:  # noqa: BLE001 - keep serving last good statement; report error
-            with self.lock:
-                self.error = f"{type(exc).__name__}: {exc}"
-            self.next_attempt = time.time() + self.backoff
-            log.warning(json.dumps({"msg": "publish failed", "error": self.error[:300],
-                                    "retry_in_s": self.backoff}))
-            self.backoff = min(self.backoff * 2, 120.0)
+            cur = self.statement
+            if cur is None or cur["x509_authorities_spki_sha256"] != spki \
+                    or cur["exp"] - self.clock() < RESIGN_BEFORE_S:
+                stmt = make_statement(self.signer, spki, int(self.clock()))
+                self.jws, self.statement, self.error = self.sign_fn(stmt), stmt, None
+                print(json.dumps({"msg": "binding signed", "signer": self.signer, "spki": spki,
+                                  "seq": stmt["seq"]}), flush=True)
+        except Exception as exc:  # noqa: BLE001 - keep serving the last good statement until it expires
+            self.error = f"{type(exc).__name__}: {exc}"
+            print(json.dumps({"msg": "signing failed", "error": self.error[:300]}), flush=True)
 
 
 def serve(pub: Publisher, port: int) -> None:
-    class H(BaseHTTPRequestHandler):
-        def _send(self, code, body: bytes, ctype):
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802
+            jws = pub.jws
+            if self.path == "/binding.jws" and jws:
+                code, ctype, body = 200, "application/jose", jws.encode()
+            elif self.path == "/status":
+                code, ctype = 200, "application/json"
+                body = json.dumps({"signer": pub.signer, "statement": pub.statement, "error": pub.error}).encode()
+            else:
+                code, ctype, body = (503 if self.path == "/binding.jws" else 404), "text/plain", b"unavailable\n"
             self.send_response(code)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
 
-        def do_GET(self):  # noqa: N802
-            with pub.lock:
-                jws, stmt, err = pub.jws, pub.stmt, pub.error
-            if self.path == "/binding.jws":
-                if not jws:
-                    return self._send(503, b"no binding signed yet\n", "text/plain")
-                return self._send(200, jws.encode(), "application/jose")
-            if self.path == "/status":
-                body = json.dumps({"signer": pub.domain, "statement": stmt, "error": err,
-                                   "hash": statement_hash(jws) if jws else None}).encode()
-                return self._send(200, body, "application/json")
-            if self.path == "/healthz":
-                return self._send(200 if jws else 503, b"ok\n" if jws else b"not yet\n", "text/plain")
-            self._send(404, b"not found\n", "text/plain")
-
-        def log_message(self, *a):
+        def log_message(self, *args):
             pass
 
-    ThreadingHTTPServer(("0.0.0.0", port), H).serve_forever()
+    ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
 
 
-def main() -> int:
-    logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stdout)
-    logging.getLogger("httpx").setLevel(logging.WARNING)
-    pub = Publisher()
-    threading.Thread(target=serve, args=(pub, 8080), daemon=True).start()
-    while True:
-        pub.tick()
-        time.sleep(float(os.environ.get("PUBLISH_INTERVAL_S", "5")))
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="Rackloria's DNSid binding publisher")
+    ap.add_argument("--spire-cmd", default="spire-server", help="how to run Rackloria's spire-server CLI")
+    ap.add_argument("--spire-socket", default="/run/spire/server/api.sock")
+    ap.add_argument("--port", type=int, default=int(os.environ.get("PORT", "18090")))
+    ap.add_argument("--interval", type=float, default=5.0)
+    a = ap.parse_args(argv)
+    pub = Publisher(Spire(shlex.split(a.spire_cmd), a.spire_socket), os.environ["DNSID_DOMAIN"])
+    threading.Thread(target=serve, args=(pub, a.port), daemon=True).start()
+    try:
+        while True:
+            pub.tick()
+            time.sleep(a.interval)
+    except KeyboardInterrupt:
+        return 0
 
 
 if __name__ == "__main__":

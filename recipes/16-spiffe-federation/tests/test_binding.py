@@ -1,137 +1,148 @@
+"""The signed statement must match Acme's policy, and every served CA key must be covered by it."""
+import io
+import json
 
 import pytest
 
+import dnsidfed.binding as B
 import helpers as H
-from dnsidfed.binding import BindingRejected, Statement, select_authorities, validate_statement, x509_authorities
+from dnsidfed.binding import Rejected, check_statement, covered_bundle, fetch_bundle
 
-AGE, SKEW = 900.0, 60.0
-
-
-def v(doc, policy, *, signer=H.SIGNER, last_seq=None, now=H.NOW):
-    return validate_statement(doc, signer_fqdn=signer, policy=policy.federation, now=now,
-                              max_age_s=AGE, skew_s=SKEW, last_seq=last_seq)
+POLICY = H.make_policy()
+A, C = H.CA("A"), H.CA("C")
 
 
-def rejects(reason, doc, policy, **kw):
-    with pytest.raises(BindingRejected) as ei:
-        v(doc, policy, **kw)
-    assert ei.value.reason == reason
-    return ei.value
+def check(doc, signer=H.SIGNER, now=H.NOW, last_seq=None):
+    return check_statement(json.dumps(doc).encode(), signer=signer, policy=POLICY, now=now, last_seq=last_seq)
 
 
-def test_happy_path(policy):
-    s = v(H.good_doc(H.CA("x"), seq=5), policy)
-    assert isinstance(s, Statement)
-    assert (s.trust_domain, s.seq, s.iss) == (H.TD, 5, H.SIGNER)
+def test_valid_statement_is_accepted():
+    s = check(H.statement(A, seq=7))
+    assert s.seq == 7 and s.spki == {A.spki}
 
 
-def test_wrong_typ(policy):
-    rejects("BINDING_MALFORMED", H.good_doc(typ="other"), policy)
-
-
-def test_issuer_mismatch(policy):
-    rejects("BINDING_ISSUER_MISMATCH", H.good_doc(iss="spire-fed-evil.rackloria.test"), policy)
-
-
-def test_issuer_compare_ignores_case_and_trailing_dot(policy):
-    v(H.good_doc(iss=H.SIGNER.upper() + "."), policy)
-
-
-def test_trust_domain_not_bound(policy):
-    rejects("TRUST_DOMAIN_NOT_BOUND", H.good_doc(trust_domain="evil.test"), policy)
-
-
-@pytest.mark.parametrize("ep", [
-    {"url": "https://evil/bundle", "spiffe_id": H.ENDPOINT_ID},
-    {"url": H.ENDPOINT_URL, "spiffe_id": "spiffe://rackloria.test/other"},
-    {"url": H.ENDPOINT_URL},
+@pytest.mark.parametrize("over,reason", [
+    ({"typ": "something-else"}, "BINDING_MALFORMED"),
+    ({"seq": True}, "BINDING_MALFORMED"),                      # bool is not an int here
+    ({"x509_authorities_spki_sha256": []}, "BINDING_MALFORMED"),
+    ({"exp": int(H.NOW) - 20, "iat": int(H.NOW) - 10}, "BINDING_MALFORMED"),   # exp before iat
+    ({"iss": "mallory.test"}, "BINDING_ISSUER_MISMATCH"),
+    ({"trust_domain": "acme.test"}, "TRUST_DOMAIN_NOT_BOUND"),
+    ({"bundle_endpoint": {"url": "https://attacker.example:8443", "spiffe_id": H.ENDPOINT_ID}},
+     "BUNDLE_ENDPOINT_MISMATCH"),
+    ({"bundle_endpoint": {"url": H.ENDPOINT_URL, "spiffe_id": "spiffe://rackloria.test/other"}},
+     "BUNDLE_ENDPOINT_MISMATCH"),
+    ({"iat": int(H.NOW) + 3600, "exp": int(H.NOW) + 4000}, "BINDING_NOT_YET_VALID"),
+    ({"iat": int(H.NOW) - 2000, "exp": int(H.NOW) - 100}, "BINDING_EXPIRED"),
+    ({"iat": int(H.NOW) - 1000, "exp": int(H.NOW) + 600}, "BINDING_EXPIRED"),  # older than max age
 ])
-def test_endpoint_mismatch(policy, ep):
-    rejects("BUNDLE_ENDPOINT_MISMATCH", H.good_doc(bundle_endpoint=ep), policy)
+def test_statement_rejections(over, reason):
+    with pytest.raises(Rejected) as e:
+        check(H.statement(A, **over))
+    assert e.value.reason == reason
 
 
-@pytest.mark.parametrize("spki", [[], [""], [1], "abc", None, ["ok", ""]])
-def test_empty_or_invalid_spki_list(policy, spki):
-    rejects("BINDING_MALFORMED", H.good_doc(x509_authorities_spki_sha256=spki), policy)
+def test_missing_field_and_non_json_are_malformed():
+    doc = H.statement(A)
+    del doc["bundle_endpoint"]
+    for payload in (json.dumps(doc).encode(), b"not json"):
+        with pytest.raises(Rejected, match="BINDING_MALFORMED"):
+            check_statement(payload, signer=H.SIGNER, policy=POLICY, now=H.NOW, last_seq=None)
 
 
-def test_iat_in_future_beyond_skew(policy):
-    n = int(H.NOW)
-    rejects("BINDING_NOT_YET_VALID", H.good_doc(iat=n + 61, exp=n + 900), policy)
-    v(H.good_doc(iat=n + 59, exp=n + 900), policy)  # within skew accepted
+def test_issuer_comes_from_the_verified_signer_not_the_payload():
+    with pytest.raises(Rejected, match="BINDING_ISSUER_MISMATCH"):
+        check(H.statement(A), signer="spire-fed-2.rackloria.test")
 
 
-def test_expired_exp(policy):
-    n = int(H.NOW)
-    rejects("BINDING_EXPIRED", H.good_doc(iat=n - 200, exp=n - 61), policy)
+def test_anti_rollback_rejects_an_older_statement_but_accepts_a_repeat():
+    assert check(H.statement(A, seq=10), last_seq=10).seq == 10
+    with pytest.raises(Rejected, match="BINDING_ROLLBACK"):
+        check(H.statement(A, seq=9), last_seq=10)
 
 
-def test_older_than_max_age(policy):
-    n = int(H.NOW)
-    rejects("BINDING_EXPIRED", H.good_doc(iat=n - 901, exp=n + 100), policy)
-    v(H.good_doc(iat=n - 900, exp=n + 100), policy)
+# ------------------------------------------------------------------ coverage
+def test_covered_bundle_installs_only_x509_authorities():
+    out = covered_bundle(H.bundle_of(A), check(H.statement(A)))
+    assert [k["use"] for k in out["keys"]] == ["x509-svid"]
 
 
-def test_exp_not_after_iat(policy):
-    n = int(H.NOW)
-    rejects("BINDING_MALFORMED", H.good_doc(iat=n, exp=n), policy)
-    rejects("BINDING_MALFORMED", H.good_doc(iat=n, exp=n - 1), policy)
+def test_signed_but_not_yet_served_key_is_fine():  # a pre-announced CA rotation
+    out = covered_bundle(H.bundle_of(A), check(H.statement(A, C)))
+    assert len(out["keys"]) == 1
 
 
-def test_seq_rollback_rejected_and_equal_accepted(policy):
-    e = rejects("BINDING_ROLLBACK", H.good_doc(seq=4), policy, last_seq=5)
-    assert "4" in e.detail
-    assert v(H.good_doc(seq=5), policy, last_seq=5).seq == 5
-    assert v(H.good_doc(seq=6), policy, last_seq=5).seq == 6
+def test_served_key_missing_from_the_signed_set_installs_nothing():
+    with pytest.raises(Rejected) as e:
+        covered_bundle(H.bundle_of(A, C), check(H.statement(A)))
+    assert e.value.reason == "BUNDLE_NOT_COVERED" and C.spki in e.value.detail
 
 
-@pytest.mark.parametrize("key,val", [("seq", True), ("seq", "5"), ("seq", 5.0), ("iat", True), ("iat", "1"),
-                                     ("exp", True), ("exp", "9"), ("trust_domain", 1), ("iss", None)])
-def test_bool_and_str_types_rejected_for_ints(policy, key, val):
-    rejects("BINDING_MALFORMED", H.good_doc(**{key: val}), policy)
+@pytest.mark.parametrize("bundle", [
+    {"keys": []},
+    H.bundle_of(jwt_key=True),                                       # JWT keys only
+    {"keys": [{**A.jwk(), "x5c": [A.jwk()["x5c"][0]] * 2}]},          # two certs in one key
+])
+def test_unusable_bundles_are_invalid(bundle):
+    with pytest.raises(Rejected, match="BUNDLE_INVALID"):
+        covered_bundle(bundle, check(H.statement(A)))
 
 
-# ---------------------------------------------------------------- select_authorities
-def stmt(*cas):
-    return v(H.good_doc(*cas), H.make_policy())
+# ------------------------------------------------------------------ fetching the bundle
+class FakeConn:
+    seen: dict = {}
+
+    def __init__(self, host, port, context, timeout):
+        FakeConn.seen = {"host": host, "port": port, "context": context}
+
+    def request(self, method, path):
+        FakeConn.seen["path"] = path
+
+    def getresponse(self):
+        resp = io.BytesIO(FakeConn.body)
+        resp.status = FakeConn.status
+        return resp
+
+    def close(self):
+        pass
 
 
-def test_all_served_covered_installs_x509_only_jwt_stripped():
-    a, b = H.CA("a"), H.CA("b")
-    fetched = H.bundle_of(a, b, jwt=True)
-    assert any(k["use"] == "jwt-svid" for k in fetched["keys"])
-    out = select_authorities(fetched, stmt(a, b))
-    assert {k["use"] for k in out["keys"]} == {"x509-svid"}
-    assert set(x509_authorities(out)) == {a.spki, b.spki}
-    assert out["spiffe_sequence"] == 1
+@pytest.fixture
+def fake_https(monkeypatch):
+    monkeypatch.setattr(B, "HTTPSConnection", FakeConn)
+    FakeConn.status, FakeConn.body = 200, json.dumps(H.bundle_of(A)).encode()
+    return FakeConn
 
 
-def test_served_not_in_signed_set_is_not_covered():
-    a, b = H.CA("a"), H.CA("b")
-    with pytest.raises(BindingRejected) as ei:
-        select_authorities(H.bundle_of(a, b), stmt(a))
-    assert ei.value.reason == "BUNDLE_NOT_COVERED"
-    assert b.spki in ei.value.detail
+def test_fetch_bundle_uses_tls12_or_newer(fake_https):
+    assert fetch_bundle("https://127.0.0.1:18443")["keys"]
+    ctx = fake_https.seen["context"]
+    assert ctx.minimum_version >= B.ssl.TLSVersion.TLSv1_2
+    assert (fake_https.seen["host"], fake_https.seen["port"], fake_https.seen["path"]) == ("127.0.0.1", 18443, "/")
 
 
-def test_signed_but_not_served_extra_allowed_pre_announced_rotation():
-    a, b = H.CA("a"), H.CA("b")
-    out = select_authorities(H.bundle_of(a), stmt(a, b))
-    assert set(x509_authorities(out)) == {a.spki}
+@pytest.mark.parametrize("status,body,reason", [
+    (503, b"", "BUNDLE_UNAVAILABLE"), (200, b"<html>", "BUNDLE_INVALID")])
+def test_fetch_bundle_failures(fake_https, status, body, reason):
+    fake_https.status, fake_https.body = status, body
+    with pytest.raises(Rejected, match=reason):
+        fetch_bundle("https://127.0.0.1:18443")
 
 
-def test_no_x509_authorities_is_bundle_invalid():
-    a = H.CA("a")
-    for fetched in ({"keys": []}, {"keys": [H.jwt_key()]}, {}):
-        with pytest.raises(BindingRejected) as ei:
-            select_authorities(fetched, stmt(a))
-        assert ei.value.reason == "BUNDLE_INVALID"
+def test_fetch_bundle_rejects_an_oversized_body_instead_of_truncating_it(fake_https):
+    fake_https.body = b"{" + b" " * (1 << 20)
+    with pytest.raises(Rejected, match="BUNDLE_UNAVAILABLE.*larger than"):
+        fetch_bundle("https://127.0.0.1:18443")
 
 
-def test_x5c_with_two_certs_is_bundle_invalid():
-    a, b = H.CA("a"), H.CA("b")
-    k = a.jwk()
-    k["x5c"] = [a.b64, b.b64]
-    with pytest.raises(BindingRejected) as ei:
-        select_authorities({"keys": [k]}, stmt(a))
-    assert ei.value.reason == "BUNDLE_INVALID"
+def test_read_limited_enforces_an_overall_deadline():
+    """A server that trickles bytes cannot stretch a fetch past its deadline (per-read timeouts alone
+    would let it)."""
+    import time
+    with pytest.raises(TimeoutError):
+        B.read_limited(io.BytesIO(b"abc"), 1024, deadline=time.monotonic() - 1)
+
+
+def test_fetch_bundle_unreachable():
+    with pytest.raises(Rejected, match="BUNDLE_UNAVAILABLE"):
+        fetch_bundle("https://127.0.0.1:1", timeout=1)

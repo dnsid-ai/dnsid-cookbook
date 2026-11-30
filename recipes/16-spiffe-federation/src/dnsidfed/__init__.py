@@ -1,11 +1,13 @@
-"""DNSid-gated SPIFFE federation (DNSid cookbook recipe 16).
+"""DNSid-verified SPIFFE federation (DNSid cookbook recipe 16).
 
-controller  — Acme side: decides whether Acme's SPIRE may hold Rackloria's federation bundle, based on
-              Rackloria's DNSid identity, a DNSid-signed binding statement and fresh C2SP evidence.
-publisher   — Rackloria side: signs and serves the binding statement for its current CA authorities.
+Three layers, kept separate:
+  [DNSid]  organizational trust: should Acme's SPIRE hold Rackloria's bundle at all? (this package)
+  [SPIFFE] workload authentication: SPIRE issues SVIDs; mTLS checks them against trusted bundles
+  [AuthZ]  workload authorization: each API admits only the SPIFFE IDs on its own allow-list
 
-Layers kept distinct: [DNSid] organizational trust (this package) / [SPIFFE] workload authentication
-(SPIRE + mTLS) / [AuthZ] workload authorization (each application's allow-list).
+Read in this order: policy.py (Acme's decision record), verify.py (the DNSid check), binding.py (the
+signed statement and CA coverage), controller.py (verify, then install or withdraw), publisher.py
+(Rackloria's side).
 """
 
 BINDING_TYPE = "dnsid-spiffe-federation+v0"

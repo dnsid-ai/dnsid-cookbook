@@ -1,162 +1,231 @@
 # Recipe 16 — DNSid-verified SPIFFE/SPIRE federation
 
-> Gate cross-organization SPIFFE federation on a DNSid-signed federation binding: the signer's live DNSid identity under a pinned governance domain, plus fresh transparency-log evidence. Revoking the signer withdraws federation trust for new connections automatically.
+> Acme trusts Rackloria's SPIFFE workloads only while a federation statement signed by an active, pinned Rackloria DNSid identity verifies. Revoke that identity and Acme withdraws trust for new connections on its own.
 
 **Spec version:** `dnsid-draft-01`
 **Status:** runnable
-**Standards used:** SPIFFE (X.509-SVID, trust bundles, federation), RFC 7515 (JWS), RFC 8037 (Ed25519 / EdDSA in JOSE: the binding's signature algorithm), RFC 7517 (JWK Set: the signer's published verification keys), RFC 8615 (well-known URIs: where that JWK Set is served), RFC 7638 (JWK thumbprints), C2SP tlog (transparency log, signed checkpoints, witness cosignatures)
-**Estimated time:** ~30 minutes (the first `make bootstrap` builds four container images)
+**Standards used:** [SPIFFE](https://spiffe.io/docs/latest/spiffe-about/overview/) (X.509-SVIDs, trust bundles, federation), RFC 7515 (JWS), RFC 8037 (Ed25519 in JOSE), RFC 7517 (JWK Set), RFC 7638 (JWK thumbprint), RFC 8615 (well-known URIs), [C2SP tlog-checkpoint](https://c2sp.org/tlog-checkpoint) (transparency log)
+**Estimated time:** ~20 minutes (the first `make bootstrap` builds three small container images)
 
 ---
 
 ## What you'll build
 
-Two organizations, Acme (`acme.test`) and Rackloria (`rackloria.test`), each run their own SPIFFE trust domain with SPIRE. Acme runs a **federation controller** that is the only thing allowed to install Rackloria's SPIFFE trust bundle into Acme's SPIRE server. It installs the bundle only after it has verified a federation binding that Rackloria signed with a DNSid identity. That means checking the signer's identity, Rackloria's pinned governance domain and entity key, every CA key Rackloria serves, and fresh lifecycle evidence from DNSid's transparency log. When Rackloria's federation signer identity is revoked, the controller notices on its own and removes the bundle. New cross-domain connections then fail, while Acme's internal traffic carries on.
+Two companies each run their own [SPIRE](https://spiffe.io/docs/latest/spire-about/), the reference implementation of SPIFFE workload identity:
+
+```
+          Acme (acme.test)                                     Rackloria (rackloria.test)
+  purchasing ──mTLS──> inventory                              supplier-api
+      │                                                             ▲
+      └──────────────── mTLS, only while Acme trusts Rackloria ─────┘
+
+  federation controller  <── signed federation statement ──  binding publisher
+  (verifies with DNSid, then installs or                      (signs as DNSid identity
+   withdraws Rackloria's bundle in Acme's SPIRE)               spire-fed.rackloria.test)
+```
+
+Acme's purchasing service wants a price quote from Rackloria's supplier API. That only works once Acme's SPIRE holds Rackloria's **trust bundle** (the CA keys that verify Rackloria's workloads). In this recipe the only way that bundle gets into Acme's SPIRE is through Acme's **federation controller**, a small Python process (`src/dnsidfed/`) that installs it after verifying a statement Rackloria signed with a DNSid identity, and removes it again when that verification fails.
+
+You'll run three acts: no trust yet, trust established, and trust withdrawn after Rackloria's signing identity is revoked.
 
 ## Why this matters
 
-SPIFFE federation already standardizes *how* one trust domain accepts another's workload identities: fetch the other side's trust bundle from its bundle endpoint. What it leaves to each operator is *whether* to trust that endpoint and the organization behind it, and for how long. In practice that is a URL and a key exchanged by email and then left in place indefinitely. This recipe makes that decision explicit and continuously re-checked:
+SPIFFE federation standardizes *how* one trust domain accepts another's workload identities: fetch the other side's bundle from its bundle endpoint. It leaves *whether* to trust that endpoint, and the organization behind it, to each operator, usually as a URL and a CA certificate exchanged once and never revisited.
 
-- **DNSid** provides accountable identity and lifecycle evidence: who signed the binding, which organization governs that signer, and whether the signer is still active according to an append-only, witnessed transparency log.
-- **SPIFFE** keeps authenticating every workload with short-lived X.509-SVIDs, exactly as before.
-- **Application policy** still decides authorization: each API admits only the SPIFFE IDs on its own allow-list.
+DNSid adds the missing evidence. Rackloria signs a short statement ("these are our CA keys, this is our bundle endpoint") with a DNSid identity. Anyone can check through DNS which organization governs that identity, whether its keys match, and whether it is still active according to the registry and an append-only transparency log. After this recipe, Acme's trust in Rackloria is tied to a live, revocable identity: revoking one DNSid identity removes the federation on the controller's next check, without anyone touching Acme's systems.
 
-After this recipe, revoking one DNSid identity withdraws a cross-organization trust relationship within seconds, with nobody touching Acme's systems. Withdrawal stops *new* connections. DNSid does not terminate TLS sessions that are already established; Act 3 shows this explicitly.
+DNSid does not replace SPIFFE, SPIRE, mTLS or application authorization. Four separate decisions happen, in four places:
+
+| Decision | Who decides | Where |
+|---|---|---|
+| **DNSid identity verification**: who signed this statement, which organization governs them, are they still active? | DNSid SDK, called by Acme's controller | [`src/dnsidfed/verify.py`](src/dnsidfed/verify.py) |
+| **Federation trust**: should Acme's SPIRE hold Rackloria's bundle right now? | Acme's controller, from Acme's own policy | [`src/dnsidfed/controller.py`](src/dnsidfed/controller.py), [`config/federation-policy.template.toml`](config/federation-policy.template.toml) |
+| **Workload authentication**: is this peer really `spiffe://rackloria.test/supplier-api`? | SPIRE and mTLS, unchanged | SPIRE agents; [`workloads/main.go`](workloads/main.go) |
+| **Authorization**: may this caller use this API? | Each application's own allow-list | [`workloads/main.go`](workloads/main.go) (HTTP 403 otherwise) |
+
+DNSid provides identity evidence. Acme decides whether to federate.
 
 ## Prerequisites
 
-- Docker Engine 25+ with Docker Compose v2 (running). The images are `linux/amd64`; on Apple silicon they run under emulation, which is slower.
+- Docker 25+ with the `docker compose` plugin (running). The images are `linux/amd64`; on Apple silicon they run under emulation.
 - `make`, `curl`, `dig`
-- [`uv`](https://docs.astral.sh/uv/) (Python 3.11+)
 - The `dnsid` CLI — `brew install dnsid-ai/tap/dnsid`, or download a binary per the [installation docs](https://docs.dnsid.ai/cli-installation) and put it on `PATH`
-- Host port **443** free: the DNSid local registry's TLS proxy must listen on 443 (see [What goes wrong](#what-goes-wrong)). Host ports 7963, 7965 and 18080–18090, 18443 are also used (all bound to 127.0.0.1). All of them except 443 can be changed with `make` variables (`REGISTRY_PORT`, `DNS_PORT`, `PURCHASING_PORT`, `INVENTORY_PORT`, `SUPPLIER_PORT`, `CONTROLLER_PORT`, `PUBLISHER_PORT`, `BUNDLE_ENDPOINT_PORT`), for example `make bootstrap PURCHASING_PORT=28080`.
+- [`uv`](https://docs.astral.sh/uv/) (it installs Python 3.11+ for you)
+- A clone of this repo
+- Free host ports: **443** (the DNSid local registry's HTTPS proxy), 7963, 7965, 18080–18082, 18085, 18090 and 18443, all on 127.0.0.1. Only one DNSid local registry can hold port 443 at a time.
+
+Tested with `dnsid` CLI 2026.10.29-537b773, dnsid-py v0.36.0, SPIRE 1.15.5 and Python 3.11, 3.13 and 3.14. Python dependencies are pinned in [`pyproject.toml`](pyproject.toml), SPIRE in [`images/`](images/).
 
 ## Concepts
 
-- **SPIFFE trust domain and bundle** — a trust domain (`acme.test`) is an administrative boundary for workload identities (`spiffe://acme.test/purchasing`). Its *trust bundle* is the set of CA public keys that verify those identities. Accepting another domain's bundle is what lets workloads authenticate across the boundary: that is *federation*.
-- **The DNSid local registry** — a disposable, fully local DNSid deployment (DNS server, registry, transparency log, TLS proxy) that the `dnsid` CLI runs in Docker via `dnsid local`. This recipe gives it its own state directory (`.dnsid-local/`), so it never touches your default `~/.dnsid-local`.
-- **Governance ID and entity key** — every DNSid identity names the organization accountable for it (its governance ID, here `rackloria.test`). That organization signs its identities' records with its *entity key*. Acme's policy pins both, so a valid identity from a different organization, or a different key claiming to be Rackloria, is rejected.
-- **Federation signer** — a disposable DNSid identity *beneath* Rackloria's governance domain (`spire-fed-<time>-<hex>.rackloria.test`) that signs the federation binding. It is not Rackloria's organizational identity. Act 3 revokes the signer; Rackloria's governance ID and entity key are unchanged. A revoked signer is never reused, and it is not replaced automatically.
-- **Federation binding** — a JWS (a signed JSON payload) from the signer stating which trust domain, bundle endpoint, and CA keys (by SPKI SHA-256) it vouches for, with a sequence number and a short lifetime.
-- **C2SP transparency log** — an append-only log of every DNSid identity's lifecycle events (issuance, revocation, …). Witnesses cosign its *checkpoints* to confirm they saw the same log; in the local registry there is a single witness, run by the registry itself. The controller requires a fresh, witness-cosigned checkpoint showing the signer is still ACTIVE before it allows anything.
+- **SPIFFE trust domain, bundle and federation** — a *trust domain* (`acme.test`) is one organization's namespace of workload identities, such as `spiffe://acme.test/purchasing`. SPIRE issues each workload a short-lived X.509 certificate (an *SVID*) for its identity. A trust domain's *bundle* is the set of CA keys that verify its SVIDs. *Federation* means holding another domain's bundle, so your workloads can authenticate its workloads over mTLS.
+- **DNSid identity** — a domain that publishes its public keys through DNS. A verifier looks up its `_dnsid.<domain>` TXT record, fetches the keys at the record's `ku=` URL, and checks its live status at the `su=` URL. No certificate authority and no shared secret is involved.
+- **Governance ID and entity key** — the record's `gi=` names the organization accountable for the identity (here `rackloria.test`). That organization signs its identities' records with its *entity key*, published at the record's `ek=` URL. Acme pins both, so a valid identity from another organization, or another key claiming to be Rackloria, is rejected.
+- **Federation signer and binding** — the *signer* is a DNSid identity under Rackloria's domain, `spire-fed.rackloria.test`, used only to sign the *federation binding*: a JWS (a signed JSON document) naming Rackloria's trust domain, bundle endpoint and the CA keys it vouches for. The signer is not Rackloria's organizational identity; revoking it leaves Rackloria's governance ID and entity key untouched.
+- **C2SP transparency log** — an append-only log of every DNSid identity's lifecycle events (issued, revoked, …). Its *checkpoints* are signed snapshots that *witnesses* cosign to confirm everyone sees the same log. Acme requires a fresh, cosigned checkpoint showing the signer ACTIVE.
+- **The DNSid local registry** — a complete, disposable DNSid deployment (DNS, registry, transparency log, HTTPS proxy) that the `dnsid` CLI runs in Docker with `dnsid local`. This recipe gives it its own state directory, `.dnsid-local/`, so your default `~/.dnsid-local` is never touched.
 
 ## Running system
 
-| Process | Where | Role |
-|---|---|---|
-| DNS server | local registry container, `127.0.0.1:7963` | Serves live `_dnsid.<identity>.test` TXT records |
-| Registry + transparency log | local registry container, `127.0.0.1:7965` | Registration, status, publication, C2SP log |
-| TLS proxy | local registry container, `127.0.0.1:443` | Serves identity keys, status and log policy over HTTPS with a local CA |
-| `acme-server`, `acme-agent` | Compose | Acme's SPIRE server and agent (trust domain `acme.test`) |
-| `rackloria-server`, `rackloria-agent` | Compose; bundle endpoint `127.0.0.1:18443` | Rackloria's SPIRE server and agent (trust domain `rackloria.test`) |
-| `acme-purchasing` | Compose; status `127.0.0.1:18080` | Acme client; calls inventory and the supplier API over mTLS |
-| `acme-inventory` | Compose; status `127.0.0.1:18081` | Acme internal API |
-| `rackloria-supplier-api` | Compose; status `127.0.0.1:18082` | Rackloria API; allow-lists `spiffe://acme.test/purchasing` |
-| `acme-dnsid-controller` | Compose; status `127.0.0.1:18085` | Acme's DNSid federation controller (the only writer of Acme's `rackloria.test` bundle) |
-| `rackloria-publisher` | Compose; status `127.0.0.1:18090` (Act 2 onwards) | Signs and serves Rackloria's federation binding |
+| Process | Where | Needs | Role |
+|---|---|---|---|
+| DNS server | local registry container, `127.0.0.1:7963` | — | Serves live `_dnsid.<identity>.test` TXT records |
+| Registry + transparency log | local registry container, `127.0.0.1:7965` | — | Issues, revokes and reports identities; C2SP log |
+| HTTPS proxy | local registry container, `127.0.0.1:443` | — | Serves identity keys, status and the log policy with a local CA |
+| SPIRE servers and agents | Compose project `recipe16-spiffe` | each SPIRE server's CA keys | `acme.test` and `rackloria.test`; Rackloria's bundle endpoint on `127.0.0.1:18443` |
+| `acme-purchasing`, `acme-inventory` | Compose; status `:18080`, `:18081` | their SVIDs | Acme's client and internal API |
+| `rackloria-supplier-api` | Compose; status `:18082` | its SVID | Rackloria's API; allow-lists `spiffe://acme.test/purchasing` |
+| **Binding publisher** (Rackloria) | host process under `dnsid local run`, `:18090` | the signer's DNSid signing credentials; the registry API key is removed from its environment | Signs and serves the federation binding |
+| **Federation controller** (Acme) | host process, `:18085` | public verification inputs; Acme's SPIRE admin access | Verifies the binding, then installs or withdraws Rackloria's bundle |
 
-The local registry containers are CLI-managed. `compose.yaml` contains only SPIRE, the workloads, the publisher and the controller; the last two join the local registry's Docker network as clients. Each checkout runs as its own Compose project, `dnsid-recipe16-<hash of the checkout path>` (`python3 -I scripts/paths.py project` prints it), so two checkouts never share containers, volumes, networks or image tags. Before any target touches Docker, it checks that the project's containers, running or stopped, all belong to this checkout, and stops if they don't. Another checkout's project name is always refused; any other custom `RECIPE16_COMPOSE_PROJECT` also needs `RECIPE16_ALLOW_CUSTOM_PROJECT=<the same name>`.
+The local registry's containers are CLI-managed. `compose.yaml` contains only SPIRE and the example workloads. The two DNSid processes run on your machine and reach SPIRE through [`scripts/spire-server.sh`](scripts/spire-server.sh), which runs the `spire-server` admin CLI inside the right container. [`architecture.md`](architecture.md) has a diagram and the full list of controller outcomes.
 
-## Step 1 — Bring up the local registry and two SPIRE trust domains
+## Step 1 — Bootstrap: local registry, SPIRE and a fresh signer
 
 ```bash
 make bootstrap
 ```
 
-`scripts/bootstrap.sh` runs `dnsid local up --zone test --state .dnsid-local …`, builds the images, starts both SPIRE servers and agents, registers the workloads (selected by Unix uid), and starts them. Rackloria trusts Acme through **standard** SPIFFE federation (`federates_with` in `spire/rackloria/server.conf`). Only Acme's acceptance of Rackloria is DNSid-gated, and Acme's server config deliberately has no `federates_with` for Rackloria:
+[`scripts/bootstrap.sh`](scripts/bootstrap.sh) is one straight sequence:
 
-```hcl
-# spire/acme/server.conf
-# Acme deliberately has NO federates_with block for rackloria.test.
-# SPIRE would otherwise refresh Rackloria's bundle on its own, bypassing the DNSid gate.
-```
+1. Stops without changing anything if another checkout owns the Compose project `recipe16-spiffe`.
+2. **Removes this recipe's previous run**: its containers and volumes, its own DNSid local registry instance, and `.state/`. Nothing outside the recipe is touched. This always happens, even if the next check fails.
+3. Checks that every recipe port is free, and stops naming the container if one is taken.
+4. Starts the local registry (`dnsid local up --zone test --state .dnsid-local`), then both SPIRE trust domains and the workloads.
+5. Issues a **new** federation signer:
 
-## Step 2 — Provision Rackloria's federation signer
+   ```bash
+   dnsid local agent ensure spire-fed.rackloria.test --state .dnsid-local --upstream http://localhost:18090 -- \
+     dnsid log issue --domain spire-fed.rackloria.test
+   ```
 
-On a first install, bootstrap issues the signer identity through the CLI harness (`scripts/identity.py`):
+6. Captures Acme's two trust inputs (Step 2) and writes Acme's policy to `.state/policy.toml`.
+
+Every bootstrap starts over and issues a fresh signer on purpose: Act 3 revokes the signer, and a revoked identity can't sign again, so each run gets a new identity (same name, new keys, in a new local registry). That makes the recipe repeatable. It is not how you manage signers in production (see [Ready for production](#ready-for-production)).
+
+Rackloria (`rackloria.test`) trusts Acme through ordinary SPIFFE federation. Only Acme's acceptance of Rackloria is gated by DNSid, which is why Acme's SPIRE config has no `federates_with` block for Rackloria ([`spire/acme/server.conf`](spire/acme/server.conf)): SPIRE would otherwise fetch Rackloria's bundle on its own.
+
+Look at the signer's published record:
 
 ```bash
-dnsid local agent ensure --state .dnsid-local --upstream http://127.0.0.1:18099 \
-  spire-fed-<time>-<hex>.rackloria.test -- dnsid log issue --domain spire-fed-<time>-<hex>.rackloria.test
+dig @127.0.0.1 -p 7963 _dnsid.spire-fed.rackloria.test TXT +short
 ```
 
-The signer serves nothing through the local TLS proxy, so its `--upstream` is a placeholder. The publisher runs in a container, which `dnsid local run` cannot wrap, so it receives that identity's CLI-derived environment (`dnsid local agent ensure … --format dotenv`) instead, filtered to an allowlist that never includes the registry API key. It also receives a read-only copy of only that identity's key directory.
-
-Every later `make bootstrap` reuses that same signer, and only after the registry positively reports it ACTIVE. It never issues a second one: if the signer is revoked, retired, missing, or its status cannot be confirmed (for example, the registry times out), bootstrap stops and says why. Issuing is allowed only on a first install, with no earlier signer, pin or checkpoint store present.
-
-The signer's public `_dnsid` record, from a real run (macOS on Apple silicon, Docker Desktop, `linux/amd64` images under emulation, `dnsid` CLI `2026.10.29-537b773`). The record is one value split into 255-byte TXT strings; `ek=` locates Rackloria's entity key, `gi=` names its governance domain, and `sg=` is the record signature:
-
 ```
-$ dig @127.0.0.1 -p 7963 _dnsid.spire-fed-20261120133600-4fd7.rackloria.test TXT +short
-"v=dnsid-draft-01;ek=https://dnsid.rackloria.test/.well-known/dnsid-ek.json;gi=rackloria.test;ku=https://spire-fed-20261120133600-4fd7.rackloria.test/.well-known/jwks.json;lr=c2sp-tlog:testnet:https://registry.test#ag-38d7b70ea62a5c02f130c84" "6;sg=UTkIFJ3R2s3JvSYaf1cSyHAepMcZ3t-ccIbFOs4PsP3WgDRqgUBahf5A3oHKNgbNlBdVhsrYyGbWIePLb_JWBg;su=https://registry.test/v1/status/spire-fed-20261120133600-4fd7.rackloria.test"
+"v=dnsid-draft-01;ek=https://dnsid.rackloria.test/.well-known/dnsid-ek.json;gi=rackloria.test;ku=https://spire-fed.rackloria.test/.well-known/jwks.json;lr=c2sp-tlog:testnet:https://registry.test#ag-8f51c47e1d7bacbce4548f58;sg=K9EewlMy4flEkrU" "26zJT5FYO8DGrCD5iZ2piAZm-ncWfdOQ2CqgJ1WkVRZLTYUFNXR0DMKzwldweh1Ew87XnDQ;su=https://registry.test/v1/status/spire-fed.rackloria.test"
 ```
 
-## Step 3 — Write Acme's federation policy
+It is one value split into 255-byte DNS strings. `gi=` names Rackloria's organization, `ek=` locates its entity key, `ku=` the signer's keys, `su=` its status, `lr=` its transparency-log entry, and `sg=` is the entity key's signature over the record. (`testnet` inside `lr=` is the log's verification scope, not a CLI command.)
 
-Acme's decision record is `config/federation-policy.template.toml`, rendered into `.state/controller/policy.toml`:
+## Step 2 — Write down what Acme trusts
+
+Acme's whole trust decision is one file, [`config/federation-policy.template.toml`](config/federation-policy.template.toml):
 
 ```toml
 [federation]
 trust_domain = "rackloria.test"                 # the SPIFFE trust domain this policy governs
 governance_id = "rackloria.test"                # the only DNSid governance ID allowed to speak for it
-entity_key_thumbprints = [ ... ]                # pinned RFC 7638 thumbprint(s) of Rackloria's entity key
-signer_pattern = "spire-fed-*.rackloria.test"   # DNSid identities allowed to sign the binding
-federated_entries = ["spiffe://acme.test/purchasing"]
-
-[verification]
-poll_interval_s = 5
-checkpoint_freshness_s = 300
-unavailable_grace_s = 30
+# Pinned RFC 7638 thumbprint(s) of Rackloria's DNSid entity key. In this recipe they are captured at
+# bootstrap from the local registry (trust on first use). In production, confirm them with Rackloria out
+# of band. A different entity key under the same governance ID is rejected.
+entity_key_thumbprints = __PINS__
+signer_pattern = "spire-fed.rackloria.test"     # the DNSid identity allowed to sign the binding (a pattern is allowed)
+binding_url = "http://127.0.0.1:18090/binding.jws"   # Rackloria's publisher (content is signed)
+bundle_endpoint_url = "https://127.0.0.1:18443"        # Rackloria's SPIFFE bundle endpoint
+bundle_endpoint_spiffe_id = "spiffe://rackloria.test/spire/server"
+federated_entries = ["spiffe://acme.test/purchasing"]   # only purchasing may federate with Rackloria
 ```
 
-Two values are captured at bootstrap from the local registry: the entity-key pin and the C2SP log trust policy. The pin is the RFC 7638 thumbprint of the key served at the `ek=` URL in the signer's published `_dnsid` record, read from this recipe's own DNS resolver. `scripts/identity.py` accepts that URL only if the record's `gi=` is exactly `rackloria.test` and the URL is HTTPS on `rackloria.test` or one of its subdomains. The CLI does not export `DNSID_EK_URL`; if a future version does, it must match. The log trust policy comes from `DNSID_LOG_POLICY_URL`, never from the log or the identity record. Both are trust on first use, acceptable for a local recipe. In production, obtain both out of band.
+Bootstrap fills in two values with [`scripts/pin.py`](scripts/pin.py), which sees only three public inputs (`DNSID_DNS_SERVER`, `DNSID_CA_BUNDLE`, `DNSID_LOG_POLICY_URL`):
 
-## Step 4 — The controller's decision, every cycle
+- **The entity-key pin**: the RFC 7638 thumbprint (a hash that names a key) of the key at the signer record's `ek=` URL. The URL is accepted only if `gi=` is exactly `rackloria.test` and the URL is HTTPS on `rackloria.test` or a subdomain.
+- **The transparency log's trust policy**: fetched from `DNSID_LOG_POLICY_URL`, never from anything the log or the identity record says. A log that could name its own trust policy could vouch for itself.
 
-Every 5 seconds the controller (`src/dnsidfed/reconcile.py`) fetches the binding and verifies it with a **brand-new** DNSid verifier, so lifecycle status is never served from a cache:
+Both are captured from the local registry the first time it is seen (trust on first use). In production, confirm the pin with Rackloria and obtain the log policy out of band.
+
+## Step 3 — Rackloria signs a federation binding
+
+[`src/dnsidfed/publisher.py`](src/dnsidfed/publisher.py) reads Rackloria's current CA keys from its own SPIRE server, puts their SHA-256 hashes into a statement, and signs it with the signer's DNSid key:
 
 ```python
-# src/dnsidfed/verifier.py
-registry = create_c2sp_tlog_verification_registry(C2spTlogVerificationOptions(
-    policy_document=log_policy,
-    transport_config=transport,
-    trusted_checkpoint_store=checkpoint_store,       # shared by every cycle; see Step 5
-    checkpoint_freshness_ms=int(v.checkpoint_freshness_s * 1000),
-    max_clock_skew_ms=int(v.clock_skew_s * 1000),
-))
-return IdentityManager.for_verification(
-    IdentityManagerDependencies(log_registry=registry),
-    verification=VerificationConfig(status_check_interval=timedelta(0), trusted_entities=[pin]),
-    transport=transport,
-)
+def sign(statement: dict) -> str:
+    """Sign with this process's DNSid identity (its operational key, via the SDK's JOSE profile)."""
+    with identity_manager_from_environment() as manager:
+        return JoseProfile.from_identity_manager(manager).create_jws(json.dumps(statement, sort_keys=True).encode())
 ```
 
-Only if every check passes does it install or keep Rackloria's bundle in Acme's SPIRE server. The checks are:
+It serves the result at `GET /binding.jws`, and re-signs when Rackloria's CA keys change or the statement nears expiry (statements live 15 minutes). The statement format, `dnsid-spiffe-federation+v0`, belongs to this recipe; [`architecture.md`](architecture.md#the-federation-binding) shows it.
 
-1. the signer's identity, live status and the governance and entity-key pin;
-2. fresh C2SP evidence that the signer is ACTIVE;
-3. the policy's signer pattern, trust domain, endpoint, statement age and an anti-rollback sequence;
-4. that every CA key Rackloria's bundle endpoint actually serves is in the signed set.
+The publisher runs under `dnsid local run`, which supplies the signer's identity, with the registry API key removed from its environment:
 
-If they all pass, the controller runs `bundle set` and adds `federatesWith` to the approved entries. Outcomes:
+```bash
+dnsid local run --state .dnsid-local --port 18090 spire-fed.rackloria.test -- \
+  env -u DNSID_API_KEY … python -m dnsidfed.publisher --spire-cmd "scripts/spire-server.sh rackloria"
+```
 
-- **ALLOW** — install or keep the bundle.
-- **DENY** — a definitive failure (revoked signer, wrong organization or key, bad signature, log rollback, …): withdraw immediately with `bundle delete -mode dissociate`.
-- **HOLD** — an indeterminate failure (evidence or binding temporarily unavailable): add nothing, and withdraw once 30 s pass without a full verification.
+(Abridged; the full command is in [`verify/verify.sh`](verify/verify.sh) and under [What to try next](#what-to-try-next).)
 
-No failure path leads to ALLOW.
+The publisher needs its DNSid signing credentials but does not need the registry API key. The recipe removes the API key from the publisher's process environment, and `make verify` checks the running process for that (by variable name only).
 
-## Step 5 — Keep the log honest across cycles and restarts
+That is credential minimization, not isolation. The recipe runs its host processes under the same OS user. Removing credentials from a process environment does not prevent that process from reading credentials stored in accessible files, and the local registry keeps its API key in files under `.dnsid-local/`.
 
-Building a fresh verifier every cycle would also forget which transparency-log checkpoint was last trusted. A log that was rolled back could then hide a revocation. The controller therefore shares one durable trusted-checkpoint store (`src/dnsidfed/checkpoints.py`) across all cycles and restarts:
+## Step 4 — Acme verifies, then decides
 
-- `make bootstrap` initializes it once, on the first install (`dnsidfed.checkpoints ensure-initialized`, run in the controller image); later runs keep it. The controller never creates it.
-- If the store disappears, is corrupted, or changes behind the controller's back, the controller fails closed: it DENYs and withdraws until an operator recovers it (see [What goes wrong](#what-goes-wrong)).
-- A checkpoint that does not extend the trusted one (rollback or fork) is a definitive DENY (`LOG_INCONSISTENT`).
+Acme's controller runs **outside** `dnsid local run`, started with an empty environment (`env -i`). The controller performs DNSid verification using public verification inputs. It does not require DNSid signing credentials or registry API credentials. Everything it needs is in its policy file: the DNS server, the local registry's TLS root, the entity-key pin and the log policy. (Like the publisher, it runs as your OS user, so an empty environment is not an access boundary.)
 
-Rollback detection was demonstrated live in a disposable checkout. The controller had accepted checkpoint size 2. The local registry was then restored to an older log state, and it served the validly signed size-1 checkpoint. On its first cycle afterwards, the controller recorded `DENY WITHDRAWN LOG_INCONSISTENT` (`tree size regressed (1 < trusted 2)`) and withdrew the bundle. Its store kept size 2, new cross-domain handshakes failed, and internal mTLS kept working. A fork (same size, different root) has not been demonstrated live.
+Every 5 seconds, [`Controller.cycle`](src/dnsidfed/controller.py) makes one decision:
 
-The store has limits. Anyone who can write the controller's state directory can delete it together with its journal, which looks like a fresh install, or swap in an older copy while the controller is stopped. The first checkpoint per log is trusted on first use. See `architecture.md`, "Trusted checkpoint store" and "Validation status".
+```python
+            v = self.verify(jws, p, self.checkpoints)                       # [DNSid]
+            ...
+            if not p.signer_allowed(v.signer):
+                raise Rejected("SIGNER_NOT_ALLOWED", f"{v.signer} does not match {p.signer_pattern}")
+            stmt = check_statement(v.payload, signer=v.signer, policy=p, now=now, last_seq=self.last_seq)
+            evidence["statement"] = {"seq": stmt.seq, "exp": stmt.exp, "spki": sorted(stmt.spki)}
+            bundle = covered_bundle(self.fetch_bundle(p.bundle_endpoint_url), stmt)
+        except Rejected as r:
+            d = self._withdraw(now, r.reason, r.detail, evidence)
+        except Exception as exc:  # noqa: BLE001 - a bug or surprise is never a pass
+            d = self._withdraw(now, "CONTROLLER_ERROR", f"{type(exc).__name__}: {exc}", evidence)
+        else:
+            self.last_seq = stmt.seq
+            d = self._install(now, bundle, evidence)
+```
+
+The DNSid part is [`verify_binding`](src/dnsidfed/verify.py), using the DNSid SDK:
+
+```python
+        with new_manager(policy, store) as manager:
+            payload, vd = JoseProfile(resolver=manager).verify_jws(jws)        # 1. who signed it
+            gi = (vd.record.gi or "").lower().rstrip(".")
+            if gi != policy.governance_id:  # the SDK's TrustedEntity enforces this too; checked again here
+                raise Rejected("GOVERNANCE_NOT_APPROVED", f"signer is governed by {gi!r}")
+            ev = manager.verify_log_evidence(vd)                              # 2 + 3. lifecycle, log
+            if ev.logged_state != "ACTIVE":
+                raise Rejected("IDENTITY_NOT_ACTIVE", f"the log shows {ev.logged_state}")
+```
+
+In order, a cycle checks:
+
+1. **[DNSid] Who signed it.** The SDK resolves the signer's record, checks the record's signature against the pinned entity key, fetches the signer's keys and verifies the JWS.
+2. **[DNSid] Is the signer still active.** The SDK asks the registry's status service on every call (`status_check_interval=timedelta(0)`), then requires a fresh, witness-cosigned log checkpoint showing ACTIVE. A brand-new SDK verifier is built every cycle, so no lifecycle answer comes from a cache.
+3. **[Acme's policy] Is this the statement Acme expects.** Allowed signer, the right trust domain and bundle endpoint, not expired, and not older than one already accepted (rollback protection).
+4. **[Acme's policy] Does it cover what Rackloria serves.** The controller fetches Rackloria's bundle and requires **every** CA key in it to be listed in the signed statement. One uncovered key and nothing is installed.
+
+The controller keeps one in-memory store of the last log checkpoint it trusted and shares it across cycles, so a log that is rolled back or forked between cycles is rejected.
+
+## Step 5 — Install or withdraw, and report what SPIRE did
+
+If every check passes, the controller writes Rackloria's bundle into Acme's SPIRE (`bundle set`) and adds `federatesWith rackloria.test` to the entries listed in the policy's `federated_entries`, here only purchasing's. It doesn't inspect or change any other registration entry. If any check fails, or anything unexpected happens, it withdraws at once: `bundle delete -mode dissociate` removes the bundle and every entry's `federatesWith` for Rackloria. There is no grace period.
+
+Each decision reports what SPIRE actually did, not what the controller intended:
+
+- `ALLOW INSTALLED` or `UPDATED` — the controller wrote the verified bundle. `ALLOW UNCHANGED` — the CA keys SPIRE already held (compared by their SHA-256 hashes) are the verified set, so nothing was written.
+- `DENY WITHDRAWN` — SPIRE confirmed the delete. `DENY NONE` — there was nothing to delete.
+- `DENY WITHDRAW_FAILED` — SPIRE refused or couldn't be reached, so **trust may still be in place**. The controller says so, `GET /healthz` returns 503, and it tries again next cycle.
+- `ALLOW APPLY_FAILED` — SPIRE didn't take the verified bundle. The controller then removes whatever bundle SPIRE holds rather than leave an older one in place.
+
+SPIRE's own changes reach workloads through the SPIRE agents, a few seconds later.
 
 ## Run it
 
@@ -164,27 +233,21 @@ The store has limits. Anyone who can write the controller's state directory can 
 make run
 ```
 
-Runs the three acts with readable output. Checks are reported but do not stop the run.
+`make run` runs `make bootstrap`, then [`verify/verify.sh`](verify/verify.sh) with failed checks reported but not fatal. The script starts the controller and the publisher, and stops both when it exits, including on Ctrl-C. Their logs are in `.state/controller.log` and `.state/publisher.log`.
 
-### Act 1 — SPIFFE works inside Acme; Rackloria is not trusted yet
+**Act 1 — No federation yet.** The controller is running, but Rackloria publishes nothing, so it decides `DENY NONE BINDING_UNAVAILABLE`. Purchasing reaches Acme's inventory over mTLS. Its call to Rackloria's supplier fails during the TLS handshake, because Acme's SPIRE holds no `rackloria.test` bundle.
 
-Acme purchasing calls Acme inventory over mTLS: it succeeds. Purchasing calls Rackloria's supplier API: the handshake fails at the SPIFFE layer, because Acme's SPIRE holds no `rackloria.test` bundle. The controller is running but has nothing to approve, because Rackloria has not published a binding.
+**Act 2 — Rackloria publishes; Acme verifies and federates.** The publisher signs a binding. On its next cycle the controller verifies it and decides `ALLOW INSTALLED OK`. The run then prints the evidence: signer, governing organization, pinned key, registry status and log status. After the SPIRE agent delivers the bundle, purchasing's call to the supplier succeeds, and the supplier's own allow-list admits `spiffe://acme.test/purchasing`. Purchasing also opens one long-lived connection to the supplier for Act 3.
 
-### Act 2 — Rackloria publishes; Acme verifies and federates
+**Act 3 — The signer is revoked; Acme withdraws.** Rackloria revokes `spire-fed.rackloria.test` with `dnsid revoke`, an administrative action that uses the registry API key, which the publisher's environment doesn't contain. Then the run shows, each independently:
 
-The publisher signs a binding covering Rackloria's current CA keys. Within one or a few cycles the controller ALLOWs on its own and installs the bundle. A new cross-domain connection then succeeds, and the supplier API's **own** allow-list admits `spiffe://acme.test/purchasing`. That authorization step is separate from DNSid and SPIFFE. Purchasing also opens one long-lived TLS connection to the supplier for Act 3.
+- the registry reports the signer `REVOKED`;
+- the controller's verification fails, and it withdraws (`DENY WITHDRAWN`), confirmed by asking Acme's SPIRE;
+- new cross-domain handshakes fail, and Acme's internal mTLS keeps working;
+- the connection opened in Act 2 **keeps working**: withdrawal stops new handshakes, but SPIFFE trust is checked when a connection is made, so established TLS sessions are not closed;
+- nothing replaces the revoked signer: later cycles keep denying.
 
-### Act 3 — The federation signer is revoked; Acme withdraws trust
-
-The run's federation signer (not Rackloria's organization) is permanently revoked with `dnsid revoke`. The controller detects the lifecycle change on its own and withdraws the bundle (`DENY WITHDRAWN IDENTITY_NOT_ACTIVE`). New cross-domain connections fail at the SPIFFE layer, and Acme's internal traffic is unaffected.
-
-Any one lifecycle signal is enough to DENY, while ALLOW needs all of them. In practice the first signal is the registry's live status, which the controller asks for on every cycle. The signer's JWKS then answers HTTP 410. The transparency log records the revocation later; in the local registry this took about a minute. So withdrawal does not wait for the log, and the trusted checkpoint store does not advance on a revocation: the cycle stops before the log is consulted. For the connection opened in Act 2, the recipe reports three things separately:
-
-1. **TLS:** the established connection remains established. It was dialed once and is reused on every request.
-2. **Application messages:** requests over it still receive HTTP 200.
-3. **Authorization:** the supplier still evaluates its allow-list on each request, against the identity Acme's workload presented at handshake time.
-
-Acme's trust decision about Rackloria is made **at handshake time**. Withdrawing the bundle does not re-authenticate or terminate open sessions; closing them is the application's connection policy. As a control, the recipe then closes that connection and shows that reconnecting fails at the SPIFFE layer.
+The reason the controller logs is whatever the SDK reported first. On the local registry that is usually `DNSID_TLS_ERROR`: once revoked, the signer's key set answers HTTP 410, so verification fails before the status and log checks. The recipe doesn't guess a lifecycle state from an HTTP error. The registry's `REVOKED` status is checked separately.
 
 ## Verify
 
@@ -192,104 +255,113 @@ Acme's trust decision about Rackloria is made **at handshake time**. Withdrawing
 make verify
 ```
 
-Runs the offline unit tests, then `make bootstrap`, then all three acts with every result asserted. It exits nonzero on any failure and dumps container state and logs.
+This runs the offline unit tests (`make test`: no Docker or network needed; that's the fast check), then a fresh `make bootstrap`, then the three acts with every check asserted. It exits nonzero on any failure and prints the controller's and publisher's logs. Because bootstrap starts over, you can run `make verify` again right away.
 
-`make verify` runs the full lifecycle **once per environment**: Act 3 revokes the signer, and a revoked signer is not replaced automatically, so a second run in the same checkout stops at bootstrap with `SIGNER UNUSABLE`. To repeat the lifecycle, use a new isolated environment (a fresh clone). There is no signer rotation command yet.
-
-Excerpt from a passing `make verify` on a fresh clone of an earlier revision of this recipe (2026-11-20, during the review of pull request #165, before the later review corrections; macOS on Apple silicon, Docker Desktop, `linux/amd64` images under emulation, `dnsid` CLI `2026.10.29-537b773`). It is not the complete log: the bootstrap output, Docker Compose progress lines and the CLI port `NOTE` (see [What goes wrong](#what-goes-wrong)) are left out, and every line shown is unchanged. Signer names, key hashes and timings differ on every run.
+From a run on macOS (Apple silicon, Docker Desktop), 2026-11-30; timings differ on every run and are not limits:
 
 ```
-646 passed in 4.71s
-[…bootstrap output…]
-Act 1 - SPIFFE works inside Acme; Rackloria is not trusted yet
+Act 2 - Rackloria publishes a signed federation binding; Acme verifies it and federates
 ------------------------------------------------------------------------------
-  PASS Acme internal mTLS: purchasing -> inventory succeeds (SPIFFE authentication within acme.test)
-  controller decision: HOLD NONE BINDING_UNAVAILABLE
-  PASS controller does not ALLOW before Rackloria publishes
-  PASS Acme's SPIRE holds no rackloria.test bundle (cross-domain federation unavailable)
-  PASS new cross-domain connection purchasing -> supplier fails at the SPIFFE layer (handshake)
-Act 2 - Rackloria publishes signed federation evidence; Acme verifies it and federates
-------------------------------------------------------------------------------
-  binding signed by: spire-fed-20261120133600-4fd7.rackloria.test
-  covers X.509 CA key(s): Q5-upoxxCfK_Jx7jNdoKAEWmAjvNCEkaGc7BXrG8MLA
-  PASS Rackloria publishes a binding signed by this run's signer
-  waiting for Acme's controller to verify on its own (polls every 5 s; usually 10-40 s)
-  controller decision: ALLOW INSTALLED OK
-  PASS controller ALLOWs and installs the bundle (its own background cycle)
-  PASS [DNSid] signer identity verified and allowed by policy (spire-fed-*.rackloria.test)
-  PASS [DNSid] governance ID is the pinned organization rackloria.test
-  PASS [DNSid] record-signing entity key matches Acme's pin
-  PASS [DNSid] registry status ACTIVE (checked live this cycle)
-  PASS [C2SP] lifecycle log shows ACTIVE
-  PASS [C2SP] witness-cosigned checkpoint is fresh (age <= 300 s, not in the future beyond skew)
-  PASS [coverage] every served CA key is in the signed set
-  PASS Acme's SPIRE now holds the rackloria.test bundle
-  PASS new cross-domain connection purchasing -> supplier succeeds
-  PASS [AuthZ] evaluated separately: supplier's own allow-list admitted spiffe://acme.test/purchasing
-  PASS a long-lived TLS connection to the supplier is open and reused
+  controller decision: ALLOW INSTALLED OK (6.0 s after the publisher started)
+  PASS the controller ALLOWs and installs Rackloria's bundle
+  PASS [DNSid] binding signed by the verified identity spire-fed.rackloria.test
+  PASS [DNSid] the signer is governed by the pinned organization rackloria.test
+  PASS [DNSid] the record-signing entity key matches Acme's pin
+  PASS [DNSid] the registry reports the signer ACTIVE (asked live this cycle)
+  PASS [C2SP] the transparency log shows the signer ACTIVE
+  ...
+  PASS publisher's environment names its signing identity (DNSID_CONFIG_DIR, DNSID_DOMAIN)
+  PASS publisher's environment has no registry API key (DNSID_API_KEY)
+  PASS controller's environment has no DNSID_* variables (no signing or registry credentials)
+
 Act 3 - Rackloria's federation signer is revoked; Acme withdraws trust on its own
 ------------------------------------------------------------------------------
-  revoked federation signer spire-fed-20261120133600-4fd7.rackloria.test after 0.1 s (Rackloria's organization and entity key are unchanged)
-  PASS registry reports the signer REVOKED
-  controller decision: DENY WITHDRAWN IDENTITY_NOT_ACTIVE (after 3.5 s)
-  PASS controller detects the lifecycle change and WITHDRAWS (DENY, IDENTITY_NOT_ACTIVE)
+  PASS the registry reports spire-fed.rackloria.test REVOKED
+  revoked at +0.0 s; registry REVOKED confirmed at +0.1 s
+  controller decision: DENY WITHDRAWN DNSID_TLS_ERROR (+4.5 s)
+  why verification failed: [TLS_ERROR] JWKS fetch returned HTTP 410 for 'https://spire-fed.rackloria.test/.well-known/jwks.json'
+  PASS the controller's verification of the binding now fails (DENY)
+  PASS the controller withdraws Acme's trust in rackloria.test (SPIRE confirmed the delete)
   PASS Acme's SPIRE no longer holds the rackloria.test bundle
-  PASS new cross-domain connection fails at the SPIFFE layer
+  PASS purchasing no longer federates with rackloria.test
+  first refused cross-domain handshake at +8.2 s
+  PASS new cross-domain connections fail at the SPIFFE layer
+  PASS the connection opened in Act 2 survives withdrawal (same TLS session, still serving)
   PASS Acme internal mTLS still succeeds
-  The TLS connection opened in Act 2, before the withdrawal (observed for 12 s):
-  PASS (1) TLS: the established connection REMAINS ESTABLISHED (single dial, reused on all 11 probes)
-  PASS (2) application messages CONTINUE over it (HTTP 200 on all 11 requests)
-  PASS (3) [AuthZ] the supplier still authorizes each request on it, against the identity presented at handshake
-      Withdrawal stops NEW handshakes. Acme's trust decision about Rackloria is made at handshake time;
-      DNSid does not terminate established TLS sessions. Ending them is the application's connection policy.
-  PASS control: once that connection is closed, reconnecting fails at the SPIFFE layer
+  ...
 All checks passed.
 ```
 
+SPIRE and the local registry stay up after the run, so you can inspect what happened:
+
+```bash
+curl -s --resolve registry.test:443:127.0.0.1 --cacert .dnsid-local/certs/root-ca.pem \
+  https://registry.test/v1/status/spire-fed.rackloria.test      # {"state":"REVOKED",...}
+scripts/spire-server.sh acme bundle list -id spiffe://rackloria.test -socketPath /run/spire/server/api.sock
+                                                                 # Error: ... bundle not found
+```
+
+When you're done:
+
+```bash
+make clean
+```
+
+It removes this recipe's containers, volumes, network and the three images it built, its local registry instance (`.dnsid-local/`) and `.state/`. Base images, the DNSid local registry image and anything that isn't this recipe's are kept.
+
 ## What goes wrong
 
-- **Only one full stack per host.** Every checkout has its own Compose project, local registry and state, but each local registry needs host port 443, so stop one stack (`make stop`) before bootstrapping another.
-- **A checkout from before per-checkout project names.** Older versions of this recipe ran every checkout as the Compose project `dnsid-recipe16`. That legacy stack is never stopped, changed or deleted automatically. `make bootstrap` refuses to start while any of its containers are running, and `make clean` refuses while any of them use this checkout's state. Manage it explicitly: `RECIPE16_COMPOSE_PROJECT=dnsid-recipe16 make stop` is non-destructive. Removing it with `make clean` also needs `CONFIRM_LEGACY_PROJECT=dnsid-recipe16`.
-- **SPIRE agents cannot re-attest.** The agents attest with SPIRE join tokens, which are single-use. An agent that loses its valid local credentials keeps retrying with the spent token and logs `join token does not exist or has already been used`; its workloads then get no SVIDs. `make bootstrap` mints a new token for any agent that is not healthy and recreates that agent with it. This recovery path has not yet been demonstrated against that failure; if it does not recover, check the agent logs before changing anything else.
-- **Port 443 is in use.** The local registry's TLS proxy must listen on 443: a non-default proxy port is written into every published URL and into the transparency log's origin, and the containers reach the proxy on 443 inside its network. Stop whatever holds 443 (often another local registry) before `make bootstrap`.
-- **The controller is stopped.** An orderly stop (`make stop`, `docker stop`) withdraws only the federation trust the controller can prove it installed, and leaves everything else untouched. A crash, SIGKILL or host failure withdraws nothing: the last installed bundle stays in place until the controller runs again and re-verifies. `GET http://127.0.0.1:18085/healthz` (the default `CONTROLLER_PORT`) returns 503 once cycles stall. Treat the controller like any other enforcement point and alert on it. See `architecture.md`, "Operational limits".
-- **Stopping vs. cleaning.** `make stop` keeps all state; `make bootstrap` resumes it with the same signer, the same entity-key pin and the same checkpoint history. Nothing is reissued or re-pinned on restart. `make clean` removes this recipe's containers, volumes, local registry and `.state/`. It refuses to delete the checkpoint history unless you pass `CONFIRM=delete-checkpoint-history`, and archives that history to `.archive/` first. It does not remove the built images, which are tagged `<project>/…` (remove them with `docker image rm $(docker images -q --filter "reference=$(python3 -I scripts/paths.py project)/*")`). A fresh clone at another path is a separate environment with its own project, local registry and state.
-- **Bootstrap stops with a named reason.** Restart checks fail closed and say which kind of problem they hit: `RESOLVER` (this recipe's own DNS server could not be confirmed), `REGISTRY UNCERTAIN` (no definite answer from the local registry; nothing was created or replaced), `SIGNER UNUSABLE`, `MALFORMED RECORD`, `GOVERNANCE MISMATCH`, `ENTITY-KEY MISMATCH`, `CHECKPOINT STORE`, or `SPIRE REGISTRATION` (an existing registration entry differs from the expected one; it is never overwritten or deleted). One difference is expected and accepted: once the controller has allowed federation, purchasing's entry also federates with `rackloria.test`. That is accepted on purchasing only, for that one trust domain; any other difference still stops bootstrap. Accepting it changes nothing about trust: the controller, not bootstrap, decides whether a `rackloria.test` bundle stays installed, and it re-verifies on every cycle.
-- **Known compatibility issue: the CLI reports the wrong DNS port.** When `dnsid local up` runs again on an existing instance (after a restart, or the second bootstrap inside `make verify`), `dnsid local env` (CLI `2026.10.29-537b773`) can report `DNSID_DNS_SERVER=127.0.0.1:7753`, the CLI's default, although this recipe's local registry serves DNS on `127.0.0.1:7963`. Port 7753 may belong to a different local registry. The recipe never uses that value: it takes the port from its own `.dnsid-local/config.yml`, confirms that this instance's DNS container publishes it and answers, and prints a `NOTE` when the CLI disagrees. Use port 7963 for `dig` while following this recipe.
-- **Established sessions survive revocation.** See Act 3. If your threat model requires it, add connection lifetimes or re-authentication in the application.
-- **Recovering the checkpoint store.** If the controller reports `CHECKPOINT_STORE_FAILED`, it is denying on purpose. Find out why the store is missing or changed (`make checkpoints-status`), then either restore it from a known-good copy, or explicitly accept a new baseline:
-  `make checkpoints-reset REASON="…"`.
-  The reset stops the controller, archives the old file, and records the reason in an append-only journal. Then `make bootstrap` restarts the controller. `make clean CONFIRM=delete-checkpoint-history` starts over from nothing (keeping an archive copy).
-  Both commands run in the controller's container, which joins this recipe's DNSid Local network, so they need the local registry running. After `make stop` they fail with `network … declared as external, but could not be found`. Run `make bootstrap` first, the normal way to bring the local services back; it starts the local registry as its first step. Bootstrap checks only that the store exists: if it is missing after an earlier initialization, bootstrap stops at `CHECKPOINT STORE` before starting the controller. A store that exists but is damaged or changed passes that check; the controller then starts, detects it, and keeps denying with `CHECKPOINT_STORE_FAILED`. Either way the local registry is left up for these commands. If bootstrap stops earlier for another reason, resolve that first.
-- **Local trust assumptions.** This recipe takes shortcuts that production must not:
-  - Pins and the log policy are captured from the local registry on first bootstrap (trust on first use). In production, confirm the entity-key thumbprint with the partner and obtain log trust anchors out of band.
-  - The first fetch of Rackloria's bundle uses an unauthenticated channel. Its keys are accepted only if the DNSid-signed binding covers them; later fetches must be authenticated by the CA set approved before.
-  - The local transparency log has a single witness, and the local DNS zone is not DNSSEC-signed (the controller records `dnssec: UNKNOWN`). The signer's status URL is served by the registry rather than by `rackloria.test` itself, which the controller notes as delegated status.
-- **What this recipe does not show.** Only Acme's acceptance of Rackloria is DNSid-gated; the reverse direction is standard SPIFFE federation. The controller manages the bundle directly (`bundle set` / `bundle delete`) rather than through SPIRE's `federation` API.
+- **The controller stops.** Withdrawal is something the controller does. If it crashes or is killed, the last installed bundle stays in Acme's SPIRE. This was tested: with the controller killed after Act 2, the signer revoked, and 20 seconds of waiting, new cross-domain handshakes still succeeded. A restarted controller withdraws on its first cycle. Watch `GET http://127.0.0.1:18085/healthz`: it returns 503 when no cycle has finished recently or SPIRE didn't carry out the last decision.
+- **SPIRE refuses a change.** A failed verification is not the same as removed trust. If the delete fails, the decision is `WITHDRAW_FAILED`, not `WITHDRAWN`. Trust stays in place until a retry succeeds.
+- **Established connections outlive withdrawal.** See Act 3. If that matters for you, give connections a maximum lifetime or re-authenticate in the application.
+- **Port 443 is taken.** Usually by another DNSid local registry (yours, or another recipe's). Bootstrap checks ports after it has reset this recipe's own previous run, so that run is gone either way. It then stops and names the container; stop it, then run `make bootstrap` again.
+- **Another checkout owns `recipe16-spiffe`.** The Compose project name is fixed, so bootstrap and clean refuse to touch a project created from a different directory. Run `make clean` in that checkout first.
+- **Running `verify/verify.sh` twice without bootstrapping.** The second run fails in Act 2: the signer from the last bootstrap is revoked, and the DNSid SDK refuses to sign as a revoked identity (`.state/publisher.log` shows `signing failed`). That's intended. Use `make verify`, which bootstraps first.
+
+## Ready for production
+
+This recipe is the smallest version of the integration that is still secure enough to learn from. It is not a federation platform. Before you rely on the pattern:
+
+- **Authenticate the bundle fetch, and keep continuity.** Here, Acme fetches Rackloria's bundle over TLS without checking the server certificate. The bundle is trusted only because every CA key in it must be listed in the signed statement. So anyone who controls **both** Rackloria's federation signing key **and** the bundle response Acme receives can get a CA of their choosing installed. Production should authenticate later fetches with the bundle already approved (SPIFFE's `https_spiffe` profile), and require each new CA set to be introduced by the previous one.
+- **Keep log checkpoints durably.** The controller remembers the last trusted transparency-log checkpoint only in memory. After a restart it trusts the first checkpoint it sees again, so a rollback that happens across a restart goes unnoticed. Persist the store, and treat its loss as an incident.
+- **Keep statement sequence continuity.** The controller also keeps the highest accepted statement sequence in memory. Restarting it loses that history, so an older, otherwise valid statement may be accepted again while it is still within its validity window (here, up to 15 minutes after it was signed). Production deployments should preserve statement-sequence continuity across restarts.
+- **Provision the entity-key pin out of band.** Bootstrap pins whatever key the local registry serves. In production, confirm Rackloria's entity-key thumbprint with Rackloria directly, and get the log policy from your log operator.
+- **Manage signers deliberately.** `make bootstrap` deletes everything and issues a fresh signer every time, to make the demo repeatable. That is not a lifecycle pattern. Plan rotation with overlapping signers (`signer_pattern` can allow more than one), and **never replace a revoked signer automatically**: revocation is a decision someone made, and replacing it should be one too.
+- **Monitor the controller.** A stopped controller withdraws nothing. Run it supervised, alert on `/healthz`, and alert on `WITHDRAW_FAILED` and `APPLY_FAILED`.
+- **Choose how strict withdrawal should be.** Any failure here withdraws at once, including a brief outage of Rackloria's publisher or your DNS. That's the safe default for a demo, at the cost of availability. A bounded grace period for transient errors trades some safety back for availability; decide that explicitly.
+- **Decide what happens to open connections.** Withdrawal does not close established sessions. Bound connection lifetimes if that matters.
+- **Expect ambiguous SPIRE outcomes.** A timeout of the host-side SPIRE administration command does not necessarily prove that the operation inside the container was cancelled; a timed-out operation could complete later. This is a limitation of the implementation, not something observed in a run. Each later cycle re-reads the bundle SPIRE holds and deletes or rewrites it to match its own decision, but that is not guaranteed to succeed. Production deployments should account for ambiguous administrative outcomes and reconcile against actual SPIRE state.
+- **Give the controller only the SPIRE access it needs.** Here it reaches SPIRE through `docker compose exec`, and Docker access is effectively root on the host. In production, give it only the SPIRE server's admin socket or an admin SPIFFE ID.
+- **Isolate credentials.** This recipe minimizes credentials but does not isolate them. In production, run the publisher under a separate security principal with access only to its required signing credentials. Restrict access to registry administration credentials and their storage. Keep the signing key in a KMS or HSM (the SDK warns that local file keys are unsuitable for production). The controller needs no DNSid credentials; give it its own principal too.
+- **Keep an audit trail.** The controller prints each decision with its evidence to stdout and keeps only the last 20 in memory. Ship decisions to durable, tamper-evident storage.
 
 ## What to try next
 
-- Rotate Rackloria's SPIRE CA (`spire-server localauthority x509 prepare|activate`). The publisher re-signs whenever the set of X.509 authorities in Rackloria's bundle changes, so the controller should update Acme's copy to match. `make verify` does not cover this; check the controller's decisions and `bundle list` yourself.
-- Stop the publisher and watch the controller HOLD, then withdraw after the 30 s grace period. From this recipe's directory (Compose needs the project name that `make` normally exports, and bootstrap's `.state/compose.env`):
+- **Watch a different rejection.** Run `make bootstrap`, then start Rackloria's publisher in a second terminal:
 
   ```bash
-  RECIPE16_COMPOSE_PROJECT="$(python3 -I scripts/paths.py project)" \
-    docker compose --env-file .state/compose.env stop rackloria-publisher
+  dnsid local run --state .dnsid-local --port 18090 spire-fed.rackloria.test -- \
+    env -u DNSID_API_KEY PYTHONPATH=src BINDING_TRUST_DOMAIN=rackloria.test \
+    BINDING_ENDPOINT_URL=https://127.0.0.1:18443 BINDING_ENDPOINT_SPIFFE_ID=spiffe://rackloria.test/spire/server \
+    .venv/bin/python -m dnsidfed.publisher --spire-cmd "scripts/spire-server.sh rackloria"
   ```
-- Change the pinned entity key and watch the controller DENY with `GOVERNANCE_NOT_APPROVED`. This needs an ACTIVE signer and Rackloria's publisher running, so try it after Act 2 and before Act 3 (once Act 3 has revoked the signer, the controller denies with `IDENTITY_NOT_ACTIVE` first). Edit `entity_key_thumbprints` in `.state/controller/policy.toml` (for example, change one character), then recreate only the controller so it loads the edited file:
+
+  Change one character of `entity_key_thumbprints` in `.state/policy.toml`, then run a single controller cycle:
 
   ```bash
-  RECIPE16_COMPOSE_PROJECT="$(python3 -I scripts/paths.py project)" \
-    docker compose --env-file .state/compose.env up -d --no-deps --force-recreate acme-dnsid-controller
+  PYTHONPATH=src .venv/bin/python -m dnsidfed.controller --policy .state/policy.toml --once \
+    --spire-cmd "scripts/spire-server.sh acme" | head -1
   ```
 
-  The old controller's orderly shutdown withdraws the bundle it installed, and the new one denies on its first cycle (see `.state/controller/data/audit.jsonl`). Don't use `make bootstrap` for this step: it re-renders `policy.toml` from the captured pin and keeps a healthy controller running. To undo, run `make bootstrap` (restores the pin), then the same recreate command.
-- `make clean CONFIRM=delete-checkpoint-history && make verify` — watch the full first-install path, including checkpoint store initialization.
+  It decides `DENY` with `GOVERNANCE_NOT_APPROVED`: the identity is valid and active, but its record wasn't signed by the entity key Acme pinned. `make bootstrap` puts everything back.
+- **Read the tests as a specification.** [`tests/test_controller.py`](tests/test_controller.py) walks every way a cycle can fail, and what Acme's SPIRE holds afterwards.
+- **Recipe 12 — A2A protocol + DNSid** and **Recipe 31 — LangGraph agent with a DNSid identity** use DNSid identities to sign and verify individual requests, rather than to gate a federation.
 
 ## Glossary
 
 - **Bundle endpoint** — the HTTPS URL where a SPIRE server publishes its trust domain's current bundle for federated peers.
-- **Checkpoint** — a signed statement of a transparency log's size and root hash at a moment in time; witnesses cosign it to confirm they saw the same log.
-- **Entity key** — the organization-level DNSid key that signs the records of identities under its governance domain.
-- **SPKI hash** — SHA-256 of a public key's SubjectPublicKeyInfo encoding; identifies a CA key independently of the certificate that carries it.
-- **SVID** — SPIFFE Verifiable Identity Document; here an X.509 certificate naming a workload's SPIFFE ID.
+- **Checkpoint** — a signed statement of a transparency log's size and root hash at one moment; witnesses cosign it to confirm they saw the same log.
+- **JWS** — JSON Web Signature (RFC 7515): a JSON payload plus a signature over it, sent as one compact string.
+- **mTLS** — mutual TLS: both sides of a connection present certificates. In SPIFFE, those certificates are SVIDs.
+- **SPKI hash** — SHA-256 of a public key's encoding; names a CA key independently of the certificate that carries it.
+- **SVID** — SPIFFE Verifiable Identity Document; here, a short-lived X.509 certificate naming a workload's SPIFFE ID.
