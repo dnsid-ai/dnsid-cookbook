@@ -33,7 +33,7 @@ local `dnsid` CLI local registry with distinct second-level identities such as `
 Bootstrap selects `--zone test`. The CLI must include [second-level local identity support](https://github.com/dnsid-ai/dnsid/pull/2578);
 `2026.09.29-07dd440` predates that change and fails provisioning with `invalid DNS name`.
 If you have older local registry state, use a fresh `--state` directory, or run
-`dnsid local reset --hard` to discard its identities before reprovisioning. Report problems per [SECURITY.md](SECURITY.md). For what the SDKs themselves do on the
+`dnsid local reset --hard` to discard its identities before reprovisioning. Report problems per [SECURITY.md](https://github.com/dnsid-ai/dnsid-cookbook/security/policy). For what the SDKs themselves do on the
 network and why software is not identity, see the "Security & trust" section in each SDK README
 ([go](https://github.com/dnsid-ai/dnsid-go), [ts](https://github.com/dnsid-ai/dnsid-ts), [py](https://github.com/dnsid-ai/dnsid-py)).
 
