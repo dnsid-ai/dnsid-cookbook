@@ -1,0 +1,10 @@
+# Upload only what the deployment runs: the middleware, Demo Bank and their
+# sources. Tests, the DNSid Local helpers, scripts and docs stay local.
+/*
+!middleware.js
+!api
+!src
+!demo-bank
+!package.json
+!package-lock.json
+!.npmrc
