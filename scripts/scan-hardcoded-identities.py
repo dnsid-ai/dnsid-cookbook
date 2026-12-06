@@ -47,7 +47,12 @@ ALLOWED_DNSID_HOSTS = {
     "dev.dnsid.ai",
     "docs.dnsid.ai",
     "downloads.dnsid.ai",
+    "log.dev.dnsid.ai",
+    "log.dnsid.ai",
+    "log.partners.dnsid.ai",
+    "log.stg.dnsid.ai",
     "oidc.dev.dnsid.ai",
+    "partners.dnsid.ai",
     "sandbox.dev.dnsid.ai",
     "oidc.dnsid.ai",
 }

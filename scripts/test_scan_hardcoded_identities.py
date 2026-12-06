@@ -51,6 +51,9 @@ class ScanHardcodedIdentitiesTest(unittest.TestCase):
                 "account <AWS_ACCOUNT_ID>",
                 "issuer https://api.dev.dnsid.ai",
                 "issuer https://oidc.dev.dnsid.ai",
+                "log https://log.dnsid.ai",
+                "log https://log.partners.dnsid.ai",
+                "partners https://partners.dnsid.ai",
                 "status https://app.dnsid.ai/v1/status/<your-bot-domain>.dev.dnsid.ai",
                 "domain <your-bot-domain>.dev.dnsid.ai",
             ]

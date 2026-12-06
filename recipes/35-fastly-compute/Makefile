@@ -1,0 +1,19 @@
+.PHONY: bootstrap run verify test clean
+
+bootstrap:
+	npm ci --no-audit --no-fund
+
+test:
+	npm ci --no-audit --no-fund
+	npm test
+
+verify: test
+	@if [ -n "$$DNSID_AGENT_ID" ]; then \
+	  DEPLOY_OUT="$${DEPLOY_OUT:-$$HOME/.dnsid-fastly-compute/state/deploy.json}" MODE=live LIVE_OUT="$${LIVE_OUT:-live-out}" scripts/test-live.sh; \
+	else echo "live tests skipped: set DNSID_AGENT_ID, DNSID_AGENT_KEY_FILE and OTHER_AGENT_ID to run them against your deployment"; fi
+
+run:
+	scripts/deploy.sh
+
+clean:
+	@if [ -f "$${STATE_DIR:-$$HOME/.dnsid-fastly-compute/state}/deployment.json" ]; then scripts/teardown.sh; else true; fi

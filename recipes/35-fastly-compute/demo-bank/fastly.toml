@@ -1,0 +1,9 @@
+# Demo Bank's Compute package manifest: the sample API behind the verifier (synthetic data only).
+manifest_version = 3
+name = "demo-bank"
+description = "Demo Bank, the sample origin behind the DNSid verifier (synthetic data)"
+authors = []
+language = "javascript"
+
+[scripts]
+build = "node ../scripts/build.mjs --target demo-bank"
