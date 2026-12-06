@@ -14,9 +14,9 @@ DNSid is a thin layer easily composable with existing standards. Recipes name th
 
 | Standard | Role in DNSid | Recipes |
 |---|---|---|
-| **RFC 9421** — HTTP Message Signatures | Wire format for signed HTTP requests | 6, 6b, 9, 10, 12, 31, 32 |
+| **RFC 9421** — HTTP Message Signatures | Wire format for signed HTTP requests | 6, 6b, 9, 10, 12, 31, 32, 34 |
 | **RFC 7515** — JWS | Signature envelope | 1 |
-| **RFC 7517** — JWK / JWKS | Public key publication at `/.well-known/jwks.json`; OIDC verification keys | 1, 4, 6b, 29, 32 |
+| **RFC 7517** — JWK / JWKS | Public key publication at `/.well-known/jwks.json`; OIDC verification keys | 1, 4, 6b, 29, 32, 34 |
 | **RFC 9530** — Digest Fields | Signed request-body integrity | 6b, 32 |
 | **RFC 8037** — Ed25519 in JOSE | Algorithm binding | 1 |
 | **RFC 8615** — Well-known URIs | JWKS hosting path | 1 |
@@ -34,7 +34,7 @@ DNSid is a thin layer easily composable with existing standards. Recipes name th
 | **A2A (Google)** | Agent interaction protocol | 12 |
 | **LangGraph** | Agent framework — verified callers, signed and verified outgoing calls, caller-scoped tools | 31 |
 | **Cloud OIDC federation** | GitHub Actions OIDC, AWS IAM Roles Anywhere, GCP Workload Identity Federation, Azure Federated Credentials | 15, 19 |
-| **Edge runtimes** | Cloudflare Workers, Lambda@Edge, CloudFront Functions, Fastly Compute, Akamai EdgeWorkers, Vercel Edge, Netlify Edge | 10, 10a–10g, 32 |
+| **Edge runtimes** | Cloudflare Workers, Lambda@Edge, CloudFront Functions, Fastly Compute, Akamai EdgeWorkers, Vercel Edge, Netlify Edge, Google Cloud Service Extensions | 10, 10a–10g, 32, 34 |
 | **Cloudflare Web Bot Auth** | Verified bot/agent traffic; DNSid as additional issuer | 24 |
 | **Agent discovery manifests** | A2A `/.well-known/agent.json`, OpenAI `/.well-known/ai-plugin.json`, MCP descriptors | 23 |
 | **C2PA** | Content provenance signing — DNSid-anchored issuer (experimental) | 25 |
@@ -116,6 +116,9 @@ Deno runtime, full standard library plus Web Crypto. JWKS cache in Deno KV. Call
 
 ### 32. DNSid ingress and egress on Cloudflare Workers
 Verify incoming agent requests and sign outgoing ones with two independent Workers. Ingress verifies identity, signatures, and replay protection before forwarding identity headers to your service; optional egress signs with centrally managed agent keys. The origin owns access permissions. Runs both bundles locally with DNSid Local and a test-only HTTP origin. See [recipes/32-cloudflare-workers/](recipes/32-cloudflare-workers/). **Status:** runnable locally; deployed edge behavior remains unverified.
+
+### 34. DNSid authorization at the Google Cloud load balancer
+Verify signed agent identity at a Google Cloud Application Load Balancer, and require the verifier's attestation before the API serves data. A Service Extensions authorization callout on Cloud Run checks RFC 9421 signatures, DNSid identity, mandatory governance trust lists, and C2SP lifecycle freshness via `@dnsid-ai/sdk` 0.37.0, minting an `x-dnsid-attestation` header verified by Demo Bank. See [recipes/34-gcp-service-extensions/](recipes/34-gcp-service-extensions/). **Status:** deploy-only; offline unit tests and DNSid Local mode run locally.
 
 ### 27. AI-generated email provenance (DKIM + DNSid)
 DKIM proves a message left an authorized SMTP server for the sending domain — it doesn't say *which agent* on the sender side composed it. Compose with DNSid by adding a signed `X-Agent-Identity` header (or equivalent in the DKIM-signed header set) carrying the DNSid binding for the agent that produced the message. Recipients verify DKIM as today, then verify the agent identity against `_dnsid.<agent-domain>`. **Result:** receivers can distinguish "this came from the corp.com mail server" from "this was composed by `corp-billing.test`," and apply different trust / filtering / archival policy per agent. Composes with: DKIM, ARC, BIMI; replaces ad-hoc `User-Agent`-string trust for AI-sent mail.
