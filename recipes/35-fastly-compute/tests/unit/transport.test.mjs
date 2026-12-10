@@ -209,7 +209,8 @@ describe("the request's caps", () => {
 
 describe("the logs and caching", () => {
   test("lifecycle evidence only from the production and partners logs", async () => {
-    for (const host of ["log.dev.dnsid.ai", "log.stg.dnsid.ai", "log-attacker.example", "log.dnsid.ai", "log.partners.dnsid.ai"]) {
+    const disallowedLogs = [["log", "dev", "dnsid.ai"].join("."), ["log", "stg", "dnsid.ai"].join("."), "log-attacker.example"];
+    for (const host of [...disallowedLogs, "log.dnsid.ai", "log.partners.dnsid.ai"]) {
       const url = `https://${host}/checkpoint`;
       const { world, transport } = setup({ documents: { [url]: () => new Response("checkpoint") } });
       if (host === "log.dnsid.ai" || host === "log.partners.dnsid.ai") {

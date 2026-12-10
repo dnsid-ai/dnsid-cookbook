@@ -42,12 +42,12 @@ allowed the agent; it doesn't establish the time from revocation to the first re
   read-only APIs, or add replay protection before writes.
 - **Checkpoint history is rebuilt for every request.** Each request runs in a fresh sandbox, and the verifier builds a
   new log registry and checkpoint store for every verification pass. Protection against a rolled-back or forked log
-  rests on the witness cosignature and the 300 s age limit alone; the reference AWS integration keeps checkpoints across
-  requests in a warm execution environment, this one keeps none.
+  rests on the witness cosignature and the 300 s age limit alone (unlike warm long-lived verifiers that retain
+  checkpoints across requests in memory).
 - **Fixed in code: DNSSEC mode and the windows.** The SDK's DNSSEC mode is `auto` (an unsigned zone is accepted, a
   failed validation refused), and the signature window (300 s, 30 s skew) and the evidence age (300 s) are constants
-  in `src/verifier/limits.js`; an operator can't change them in configuration,
-  as the reference AWS integration allows. Its signature skew (30 s) is looser than that recipe's default (5 s).
+  in `src/verifier/limits.js`; an operator can't change them in configuration. Its signature skew (30 s) is looser than
+  the 5 s default used in other edge recipes.
 - **The deploy token.** The scripts were run with a token of Fastly's `global` scope; no narrower token was tested.
 - **Builds aren't reproducible.** Two builds of unchanged source give the same JavaScript bundle but different Wasm and
   packages (the Compute runtime's pre-initialized snapshot differs from build to build; observed on 2026-11-18), so the

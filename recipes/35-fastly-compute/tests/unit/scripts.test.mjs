@@ -1154,13 +1154,13 @@ describe("teardown.sh", () => {
   test("a lock left by a process that is gone, taken over by 40 runs at once: exactly one holds it, in every round", async () => {
     const state = path.join(ctx.dir, "race");
     const holders = path.join(state, "holders");
-    const lockScript = path.join(root, "scripts/lib/lock.sh");
-    const taker = '. "$1"; take_lock taker; echo $$ >> "$2"; sleep 2';
+    const takerScript = path.join(ctx.dir, "taker.sh");
+    stub(takerScript, '. scripts/lib/lock.sh\ntake_lock taker\necho $$ >> "$STATE_DIR/holders"\nsleep 2');
     for (let round = 1; round <= 8; round++) {
       rmSync(state, { recursive: true, force: true });
       mkdirSync(path.join(state, "lock"), { recursive: true });
       writeFileSync(path.join(state, "lock", "pid"), `${spawnSync("true").pid}\n`);
-      const runs = await Promise.all(Array.from({ length: 40 }, () => run("bash", ["-c", taker, "_", lockScript, holders], { env: { ...process.env, STATE_DIR: state } })
+      const runs = await Promise.all(Array.from({ length: 40 }, () => run("bash", [takerScript], { cwd: root, env: { ...process.env, STATE_DIR: state } })
         .then(() => 0, error => error.code)));
       const held = readFileSync(holders, "utf8").trim().split("\n");
       assert.equal(held.length, 1, `round ${round}: ${held.length} holders`);

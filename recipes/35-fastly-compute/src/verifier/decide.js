@@ -1,4 +1,4 @@
-// The verification decision for one request, in the reference integration's order: the RFC 9421 signature (and the
+// The verification decision for one request, in order: the RFC 9421 signature (and the
 // signer's identity, which the SDK resolves to find the key), the explicit governance check, non-revocation, and the
 // freshness of the lifecycle evidence. Every failure is an EdgeDenial with a stable reason.
 import { createIdentityVerifier } from "@dnsid-ai/sdk";
