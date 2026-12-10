@@ -1,0 +1,35 @@
+{
+  "name": "dnsid-vercel-middleware",
+  "version": "0.1.0",
+  "author": "Known Systems AI, Inc.",
+  "description": "DNSid identity, governance and C2SP lifecycle verification for RFC 9421 signed requests in Vercel Routing Middleware.",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "test": "node --test \"tests/unit/*.test.mjs\""
+  },
+  "dependencies": {
+    "@dnsid-ai/http-signatures": "0.37.0",
+    "@dnsid-ai/log-c2sp-tlog": "0.37.0",
+    "@dnsid-ai/protocol": "0.37.0",
+    "@dnsid-ai/sdk": "0.37.0",
+    "@dnsid-ai/transport": "0.37.0",
+    "@vercel/functions": "3.11.3"
+  },
+  "overrides": {
+    "@dnsid-ai/protocol": "$@dnsid-ai/protocol",
+    "@dnsid-ai/log-c2sp-tlog": "$@dnsid-ai/log-c2sp-tlog",
+    "@dnsid-ai/transport": "$@dnsid-ai/transport",
+    "@dnsid-ai/http-signatures": "$@dnsid-ai/http-signatures",
+    "@dnsid-ai/jose": "0.37.0",
+    "@dnsid-ai/registry": "0.37.0",
+    "@dnsid-ai/web-bot-auth": "0.37.0"
+  },
+  "devDependencies": {
+    "vercel": "65.16.0"
+  }
+}

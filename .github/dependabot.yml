@@ -5,6 +5,16 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+  - package-ecosystem: npm
+    directory: /recipes/33-vercel-routing-middleware
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    ignore:
+      # @dnsid-ai/* packages are locked in lockstep with package.json overrides
+      # and docs/security-model.md (enforced by ASSURE-03 and ADD-09); re-audit
+      # and bump them together by hand.
+      - dependency-name: "@dnsid-ai/*"
   - package-ecosystem: gomod
     directory: /examples/plumbing-store
     schedule:
