@@ -4,14 +4,12 @@
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
-import { ConfigError, ENV_SETTINGS, configFromEnv, servedHosts, validateConfig } from "../src/config.mjs";
+import { ConfigError, ENV_SETTINGS, configFromEnv, validateConfig } from "../src/config.mjs";
 
-// Other DNSID_ variables used by test, signing, and local helper scripts: never deployed to Vercel.
+// Other DNSID_ variables used by the deploy, signing, and live-test scripts: never deployed to Vercel.
 export const SCRIPT_VARIABLES = Object.freeze([
-  "DNSID_AGENT_ID", "DNSID_AGENT_KEY_FILE", "DNSID_EDGE_TRUSTED_AGENT", "DNSID_EDGE_UNTRUSTED_AGENT",
-  "DNSID_EDGE_REVOKED_AGENT", "DNSID_EDGE_REQUIRE_LOCAL", "DNSID_EDGE_LOG_APPEND", "DNSID_API_KEY", "DNSID_BIN",
-  "DNSID_CA_BUNDLE", "DNSID_CONFIG_DIR", "DNSID_DNS_SERVER", "DNSID_DOMAIN", "DNSID_GOVERNANCE_ID",
-  "DNSID_LOG_POLICY_URL", "DNSID_PRIVATE_HOSTS", "DNSID_SERVER", "DNSID_REVOKED_AGENT_ID", "DNSID_REVOKED_AGENT_KEY_FILE"
+  "DNSID_AGENT_ID", "DNSID_AGENT_KEY_FILE",
+  "DNSID_REVOKED_AGENT_ID", "DNSID_REVOKED_AGENT_KEY_FILE"
 ]);
 
 /** Edit distance, for naming the setting a misspelled variable was meant to be. */
@@ -37,6 +35,12 @@ export function effectiveSettings(env) {
     const nearest = name => ENV_SETTINGS.reduce((best, known) => distance(name, known) < distance(name, best) ? known : best);
     throw new ConfigError(unknown.map(name => `${name} is not a setting (did you mean ${nearest(name)}?)`).join("; "));
   }
+  if (env.DNSID_ALLOWED_HOSTS?.trim()) {
+    throw new ConfigError(
+      "DNSID_ALLOWED_HOSTS is not supported by scripts/deploy.sh (staged promotion probes the deployment's *.vercel.app URL, which DNSID_ALLOWED_HOSTS rejects). " +
+      "Deploy without DNSID_ALLOWED_HOSTS first, then attach your custom domain and configure DNSID_ALLOWED_HOSTS in Vercel"
+    );
+  }
   const config = validateConfig(configFromEnv(env), { target: "vercel" });
   const values = {
     DNSID_TRUSTED_GOVERNANCE: config.trustedEntities.map(entity => entity.governanceId).join(","),
@@ -44,7 +48,7 @@ export function effectiveSettings(env) {
     DNSID_SIGNATURE_MAX_AGE_SECONDS: config.signature.maxAgeSeconds,
     DNSID_MAX_EVIDENCE_AGE_MS: config.lifecycle.maxEvidenceAgeMs,
     DNSID_DNSSEC_MODE: config.dnssecMode,
-    DNSID_ALLOWED_HOSTS: env.DNSID_ALLOWED_HOSTS?.trim() ? servedHosts(env).join(",") : "the deployment's own addresses"
+    DNSID_ALLOWED_HOSTS: "the deployment's own addresses"
   };
   return ENV_SETTINGS.map(name => `${name}=${values[name]} (${env[name]?.trim() ? "set" : "default"})`);
 }

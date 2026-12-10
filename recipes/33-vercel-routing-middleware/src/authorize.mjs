@@ -15,10 +15,7 @@
 
 import { createNodeIdentityVerifier } from "@dnsid-ai/sdk/node";
 
-import {
-  createC2spTlogVerificationRegistry,
-  createDnsidManagedVerificationRegistry
-} from "@dnsid-ai/log-c2sp-tlog";
+import { createDnsidManagedVerificationRegistry } from "@dnsid-ai/log-c2sp-tlog";
 
 import { HttpSignaturesProfile } from "@dnsid-ai/http-signatures";
 
@@ -227,30 +224,18 @@ export async function decide(request, signatureVerifier, config, {
   return { ...lifecycle, signer: identity.domain, governanceId };
 }
 
-async function createLogRegistry(config) {
-  if (config.logTrust.kind === "dnsid-managed") {
-    // Explicit trust decision: the SDK's reviewed DNSid-managed log catalog.
-    return createDnsidManagedVerificationRegistry();
-  }
-
-  // DNSid Local with its own policy (the local target only).
-  return createC2spTlogVerificationRegistry({
-    policyDocument: new TextEncoder().encode(config.logTrust.policyText),
-    ...(config.transport ? { transport: config.transport } : {}),
-    checkpointMaxAge: config.lifecycle.checkpointMaxAgeMs,
-    requestTimeoutMs: config.requestTimeoutMs
-  });
+async function createLogRegistry() {
+  // Explicit trust decision: the SDK's reviewed DNSid-managed log catalog.
+  return createDnsidManagedVerificationRegistry();
 }
 
 /**
- * The options given to the SDK's identity verifier. Transport settings come
- * only from `config.transport` (the local target); no DNS resolver or JSON
- * fetcher is injected, so the SDK's guarded default transports make every DNS
- * and HTTPS fetch.
+ * The options given to the SDK's identity verifier. No DNS resolver, JSON
+ * fetcher, or custom transport is injected, so the SDK's guarded default
+ * transports make every DNS and HTTPS fetch.
  */
 export function verifierOptions(config) {
   return {
-    ...(config.transport ? { transport: config.transport } : {}),
     verification: {
       dnssecMode: config.dnssecMode,
       trustedEntities: config.trustedEntities.map(entry => ({ ...entry }))
@@ -259,12 +244,12 @@ export function verifierOptions(config) {
 }
 
 /**
- * Builds the SDK verifier stack for a validated configuration. `deps` (the
- * SDK's logRegistry or fetchJson) is for the DNSid Local tests only; the
+ * Builds the SDK verifier stack for a validated configuration. `deps` (such as
+ * `logRegistry` or `dnsResolver`) is for offline unit tests only; the
  * deployment passes none.
  */
 export async function createSignatureVerifier(config, deps = {}) {
-  const logRegistry = deps.logRegistry ?? await createLogRegistry(config);
+  const logRegistry = deps.logRegistry ?? await createLogRegistry();
   const identityVerifier = await createNodeIdentityVerifier(verifierOptions(config), { ...deps, logRegistry });
 
   return new HttpSignaturesProfile({

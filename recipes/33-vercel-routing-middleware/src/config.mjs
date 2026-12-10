@@ -1,17 +1,16 @@
 // Configuration schema for the DNSid Vercel Routing Middleware verifier.
 //
 // The deployment builds its configuration from the environment
-// (configFromEnv: DNSID_TRUSTED_GOVERNANCE, required, and four optional
-// settings), for the "vercel" target, and the hosts it serves (servedHosts:
-// DNSID_ALLOWED_HOSTS, optional, or Vercel's own variables). DNSid
-// Local's settings (its own log policy, DNS server, CA bundle and private
-// hosts) are accepted only for the "local" target, which only the local tests
-// use.
+// (configFromEnv: DNSID_TRUSTED_GOVERNANCE, required, and optional settings),
+// for the "vercel" target, and the hosts it serves (servedHosts:
+// DNSID_ALLOWED_HOSTS when configured for a custom domain in Vercel, or
+// Vercel's own deployment host variables). Custom C2SP log policies, DNS
+// server overrides, CA bundles, and private-address transport exceptions are
+// refused.
 //
-// Security-relevant settings have hard caps. A config file cannot relax
-// them, including a test config.
+// Security-relevant settings have hard caps. A config cannot relax them.
 
-export const TARGETS = Object.freeze(["vercel", "local"]);
+export const TARGETS = Object.freeze(["vercel"]);
 
 export const DNSSEC_MODES = Object.freeze(["auto", "validated", "required"]);
 
@@ -24,10 +23,8 @@ export const LIMITS = Object.freeze({
 });
 
 // Reserved names (RFC 2606 / RFC 6761) are rejected as trust inputs, so a
-// placeholder can never be deployed. `.test` is reserved for DNSid Local
-// fixtures and is accepted only for the local target.
+// placeholder or local-only name can never be deployed.
 const DEPLOYED_FORBIDDEN_SUFFIXES = [".example", ".invalid", ".localhost", ".test", ".local"];
-const ALWAYS_FORBIDDEN_SUFFIXES = [".example", ".invalid", ".localhost"];
 
 const FQDN_PATTERN =
   /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/;
@@ -83,11 +80,7 @@ export function normalizeDomain(value, path) {
 }
 
 function checkTrustDomain(domain, path, target) {
-  const forbidden = target === "vercel"
-    ? DEPLOYED_FORBIDDEN_SUFFIXES
-    : ALWAYS_FORBIDDEN_SUFFIXES;
-
-  for (const suffix of forbidden) {
+  for (const suffix of DEPLOYED_FORBIDDEN_SUFFIXES) {
     if (domain.endsWith(suffix)) {
       fail(
         `${path}: "${domain}" uses the reserved suffix "${suffix}", ` +
@@ -166,80 +159,23 @@ function validateTrustedEntities(value, target) {
   });
 }
 
-function validateLogTrust(value, target) {
+function validateLogTrust(value) {
   if (value === "dnsid-managed") {
     return { kind: "dnsid-managed" };
   }
 
-  if (isPlainObject(value)) {
-    rejectUnknownKeys(value, new Set(["policyText"]), "logTrust");
-
-    if (target !== "local") {
-      fail(
-        'logTrust: a custom C2SP policy is supported only for target "local" ' +
-        '(DNSid Local). Deployments must use "dnsid-managed".'
-      );
-    }
-
-    if (typeof value.policyText !== "string" || value.policyText.trim() === "") {
-      fail("logTrust.policyText: must contain a C2SP tlog-policy document");
-    }
-
-    return { kind: "policy", policyText: value.policyText };
-  }
-
-  fail('logTrust: must be "dnsid-managed" or { "policyText": "<C2SP policy>" }');
+  fail('logTrust: must be "dnsid-managed" for deployments');
 }
 
-function validateTransport(value, target) {
+function validateTransport(value) {
   if (value === undefined) {
     return undefined;
   }
 
-  if (target !== "local") {
-    fail(
-      'transport: DNS server, CA bundle and private-address settings are ' +
-      'supported only for target "local" (DNSid Local)'
-    );
-  }
-
-  if (!isPlainObject(value)) {
-    fail("transport: must be an object");
-  }
-
-  rejectUnknownKeys(
-    value,
-    new Set(["dnsServer", "caBundlePath", "privateAddressHosts"]),
-    "transport"
+  fail(
+    "transport: custom DNS server, CA bundle, and private-address settings are " +
+    "not allowed for deployments"
   );
-
-  const transport = {};
-
-  if (value.dnsServer !== undefined) {
-    if (typeof value.dnsServer !== "string" || value.dnsServer === "") {
-      fail("transport.dnsServer: must be a non-empty string");
-    }
-    transport.dnsServer = value.dnsServer;
-  }
-
-  if (value.caBundlePath !== undefined) {
-    if (typeof value.caBundlePath !== "string" || value.caBundlePath === "") {
-      fail("transport.caBundlePath: must be a non-empty string");
-    }
-    transport.caBundlePath = value.caBundlePath;
-  }
-
-  if (value.privateAddressHosts !== undefined) {
-    if (
-      !Array.isArray(value.privateAddressHosts) ||
-      value.privateAddressHosts.some(host => typeof host !== "string" || host === "")
-    ) {
-      fail("transport.privateAddressHosts: must be an array of host names or suffixes");
-    }
-    transport.privateAddressHosts = [...value.privateAddressHosts];
-  }
-
-  return transport;
 }
 
 function deepFreeze(value) {
@@ -256,7 +192,7 @@ function deepFreeze(value) {
  * Validates a configuration object and returns a normalized, frozen copy.
  *
  * @param {unknown} raw - Parsed configuration.
- * @param {{ target?: "vercel" | "local" }} [options]
+ * @param {{ target?: "vercel" }} [options]
  * @throws {ConfigError} when the configuration is missing, malformed or unsafe.
  */
 export function validateConfig(raw, { target = "vercel" } = {}) {
@@ -277,7 +213,7 @@ export function validateConfig(raw, { target = "vercel" } = {}) {
   if (raw.logTrust === undefined) {
     fail('logTrust: required ("dnsid-managed" for deployments)');
   }
-  const logTrust = validateLogTrust(raw.logTrust, target);
+  const logTrust = validateLogTrust(raw.logTrust);
 
   const dnssecMode = raw.dnssecMode ?? "auto";
   if (!DNSSEC_MODES.includes(dnssecMode)) {
@@ -333,10 +269,7 @@ export function validateConfig(raw, { target = "vercel" } = {}) {
     )
   };
 
-  const transport = validateTransport(raw.transport, target);
-  if (transport) {
-    config.transport = transport;
-  }
+  validateTransport(raw.transport);
 
   return deepFreeze(config);
 }

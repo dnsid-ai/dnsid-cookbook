@@ -1,8 +1,10 @@
 // Demo Bank's routes, one canonical spelling each, shared by the middleware and Demo Bank.
 //
 // The path is compared byte for byte as received: nothing is decoded, lower-cased or collapsed. Any other spelling
-// (a %, an upper-case letter, //, a dot segment, a trailing /, ;, \ or any byte outside [a-z0-9/-]) matches no route
-// and is refused before verification, so no spelling of the restricted route can get the ordinary policy.
+// (a %, an upper-case letter, //, a trailing /, ; or any byte outside [a-z0-9/-]) matches no route and is refused
+// before verification, so no spelling of the restricted route can get the ordinary policy. Dot segments and
+// backslashes (`\`) are resolved by WHATWG URL parsing before the middleware sees the request, so they reach the
+// target route they resolve to and get that route's own policy (see docs/security-model.md).
 
 export const ROUTES = Object.freeze([
   { name: "accounts", pattern: /^\/api\/accounts$/ },

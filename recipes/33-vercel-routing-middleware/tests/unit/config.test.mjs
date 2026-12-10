@@ -41,17 +41,10 @@ test("rejects duplicate and malformed governance IDs", () => {
   rejects({ ...base(), trustedEntities: ["partner.dnsid-edge-fixture.net"] }, /must be an object/);
 });
 
-test("rejects reserved placeholder suffixes as trust inputs", () => {
-  for (const id of ["gov.example", "gov.invalid", "gov.localhost"]) {
+test("rejects reserved placeholder and local-only suffixes as trust inputs", () => {
+  for (const id of ["gov.example", "gov.invalid", "gov.localhost", "buyer.test", "corp.local"]) {
     rejects({ ...base(), trustedEntities: [{ governanceId: id }] }, /reserved suffix/);
-    rejects({ ...base(), trustedEntities: [{ governanceId: id }] }, /reserved suffix/, "local");
   }
-});
-
-test(".test governance IDs are allowed only for the local target", () => {
-  const local = { ...base(), trustedEntities: [{ governanceId: "buyer.test" }] };
-  rejects(local, /reserved suffix "\.test"/);
-  assert.equal(validateConfig(local, { target: "local" }).trustedEntities[0].governanceId, "buyer.test");
 });
 
 test("validates entity key thumbprint pins", () => {
@@ -82,24 +75,21 @@ test("dnssecMode must be a known mode", () => {
   rejects({ ...base(), dnssecMode: "off" }, /dnssecMode/);
 });
 
-test("logTrust is required; custom C2SP policies are local-only", () => {
+test("logTrust is required and must be dnsid-managed", () => {
   rejects({ ...base(), logTrust: undefined }, /logTrust: required/);
-  rejects({ ...base(), logTrust: { policyText: "log x" } }, /only for target "local"/);
-  assert.equal(validateConfig({ ...base(), logTrust: { policyText: "log x+1+AA" } }, { target: "local" }).logTrust.kind, "policy");
-  rejects({ ...base(), logTrust: "anything-else" }, /logTrust: must be/);
+  rejects({ ...base(), logTrust: { policyText: "log x" } }, /logTrust: must be "dnsid-managed"/);
+  rejects({ ...base(), logTrust: "anything-else" }, /logTrust: must be "dnsid-managed"/);
 });
 
-test("transport overrides are local-only", () => {
+test("transport overrides are refused for deployments", () => {
   const transport = { dnsServer: "127.0.0.1:7753", privateAddressHosts: [".test"] };
-  rejects({ ...base(), transport }, /only for target "local"/);
-  const config = validateConfig({ ...base(), transport }, { target: "local" });
-  assert.deepEqual(config.transport, transport);
-  rejects({ ...base(), transport: { proxy: "x" } }, /unknown setting "proxy"/, "local");
+  rejects({ ...base(), transport }, /transport: .*not allowed/);
 });
 
 test("rejects non-object configuration and unknown targets", () => {
   rejects(undefined, /must be a JSON object/);
   rejects([], /must be a JSON object/);
+  assert.throws(() => validateConfig(base(), { target: "local" }), /target must be one of/);
   assert.throws(() => validateConfig(base(), { target: "gcp" }), /target must be one of/);
 });
 

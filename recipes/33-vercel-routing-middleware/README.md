@@ -4,7 +4,7 @@
 
 **Spec version:** `dnsid-draft-01`
 
-**Status:** deploy-only (Vercel account required; offline unit tests run locally with `make test`)
+**Status:** deploy-only (Vercel account required; no DNSid Local harness — `make verify` runs the offline fixture/stand-in unit suite via `make test`)
 
 **Standards used:** RFC 9421 (HTTP Message Signatures), RFC 7517 (JWK sets), RFC 7638 (key thumbprints), C2SP tlog (transparency log)
 
@@ -127,7 +127,7 @@ scripts/teardown.sh
 make test
 ```
 
-This runs the unit tests under `tests/unit/` using real Ed25519 signatures and `@dnsid-ai/sdk` `0.37.0` verification against local stand-ins: route canonicalization, signature tampering, verifier assurance/mutation tests, outbound SSRF transport guards, revocation/freshness rules, config/settings validation, and Demo Bank authorization.
+This deploy-only recipe has no DNSid Local harness, so `make verify` delegates to `make test` and runs the offline fixture/stand-in unit suite under `tests/unit/` using real Ed25519 signatures and `@dnsid-ai/sdk` `0.37.0` verification: route canonicalization, signature tampering, verifier assurance/mutation tests, outbound SSRF transport guards, revocation/freshness rules, config/settings validation, Demo Bank authorization, deploy/update/rollback driver stand-in CLI tests, ownership checks, decision-record correlation, and live-suite oracles.
 
 ### Live verification against your deployment
 
@@ -146,8 +146,8 @@ DNSID_AGENT_ID=<agent-domain> DNSID_AGENT_KEY_FILE=<key-file> OTHER_AGENT_ID=<se
 
 ### Status and security limitations
 
-- **Verified live on Vercel:** Deployed from nothing, verified across 23 live security cases, tested for allow-then-revoke-then-refuse without redeploy (2026-11-22), and verified live for staged first deploy, `--update` adding/removing settings, rejected candidate cleanup, and automatic production rollback (2026-11-30).
-- **Not yet tested live:** Log-only revocation with a stale ACTIVE registry status against hosted DNSid; failed promotion and rollback-check-failure paths (covered by unit/stand-in tests).
+- **Earlier live Vercel runs (not yet re-run on this cookbook revision):** On an earlier pre-cookbook revision of this integration, the project was deployed from nothing, verified across 23 live security cases, tested for allow-then-revoke-then-refuse without redeploy (2026-11-22), and verified live for staged first deploy, `--update` adding/removing settings, rejected candidate cleanup, and automatic production rollback (2026-11-30). Those live Vercel runs have not been repeated on this revision.
+- **Not yet tested live:** Log-only revocation with a stale ACTIVE registry status against hosted DNSid; failed promotion and rollback-check-failure paths (covered offline by the stand-in CLI tests in `tests/unit/deploy-driver.test.mjs` and `tests/unit/ownership.test.mjs`).
 - **Known limitations:** No shared replay nonce store (replays within the 300 s signature window are accepted); C2SP checkpoints are cached in memory per instance (production needs durable storage); DNSSEC mode defaults to `auto` because bundled resolvers report `UNKNOWN`; GET/HEAD without request bodies only; Next.js apps and external origins behind rewrites are outside this recipe's scope. See [docs/security-model.md](docs/security-model.md) for the complete verification order and limitations.
 
 ## What to try next

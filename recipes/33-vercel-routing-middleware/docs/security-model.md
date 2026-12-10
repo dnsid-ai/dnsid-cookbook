@@ -29,9 +29,9 @@ What the middleware checks, in what order, what an allowed request guarantees, a
 
 1. **Route.** The path is compared byte for byte with the routes in [`src/routes.mjs`](../src/routes.mjs). Nothing is
    decoded, lower-cased or collapsed, so any other spelling (a `%`, an upper-case letter, `//`, a trailing `/`, `;`)
-   matches no route and is refused `ROUTE_NOT_ALLOWED` before verification. **Dot segments are the exception:** the
-   request's URL is parsed (WHATWG URL) before the middleware sees it, so `/api/./internal` or
-   `/api/accounts/../internal` arrive already resolved, as `/api/internal`, and get that route's own policy (an
+   matches no route and is refused `ROUTE_NOT_ALLOWED` before verification. **Dot segments and backslashes are the exception:** the
+   request's URL is parsed (WHATWG URL) before the middleware sees it, so `/api/./internal`,
+   `/api/accounts/../internal`, or `/api\internal` arrive already resolved, as `/api/internal`, and get that route's own policy (an
    ordinary agent is refused `GOVERNANCE_REJECTED`), never another route's. The unit tests
    show this; on Vercel, the live tests accept either answer for those spellings. A trusted agent can sign any path it
    likes; a looser match could give another spelling of the restricted route the ordinary policy.
@@ -102,15 +102,15 @@ built or proven here.
 
 The SDK's default transports make every DNS and HTTPS fetch: HTTPS only, every resolved address checked against
 private, loopback, link-local and other reserved ranges, redirects re-checked (identity) or refused (log). The
-deployment injects no fetcher and sets no exception; DNSid Local's DNS server, CA bundle and private-address settings
-are refused for a deployment (`tests/unit/outbound-policy.test.mjs`).
+deployment injects no fetcher and sets no exception; custom DNS server, CA bundle, and private-address transport
+settings are refused by configuration validation (`tests/unit/config.test.mjs`, `tests/unit/outbound-policy.test.mjs`).
 
 ## Known limitations
 
 These are documented decisions, not hidden behavior:
 
 - **A revocation that only the log shows is not shown end to end.** Against a local DNSid registry with real identities
-  and real C2SP evidence (recorded 2026-11-19), a revoked identity was refused by its status. DNSid Local changes a revoked
+  and real C2SP evidence on an earlier pre-cookbook revision (recorded 2026-11-19), a revoked identity was refused by its status. A local registry changes a revoked
   identity's status, key set and log together (the key set answers HTTP 410), so the refusal by the log alone was
   produced only when the test held the status and the key set as they were before the revocation; with the status
   alone held, the request is refused `IDENTITY_UNVERIFIED` before the log is read. Against hosted DNSid the path has
@@ -118,9 +118,9 @@ These are documented decisions, not hidden behavior:
 - **A trust change is a new deployment.** Every setting is the deployment's environment. `scripts/deploy.sh --update`
   makes a new deployment of the recorded project at the same address, keeping every recorded setting not changed,
   checks it at its own URL before promoting, and rolls back automatically if the post-promotion check fails. On
-  2026-11-30 this ran live on Vercel: adding and removing a governance ID and a setting, refusing a candidate at its
+  2026-11-30 on an earlier pre-cookbook revision (not yet re-run on this revision), this ran live on Vercel: adding and removing a governance ID and a setting, refusing a candidate at its
   own URL without promoting it, and rolling back a candidate that failed at the production address. A failed promotion
-  and a rollback whose own check fails have been exercised only against stand-in CLI tests. An update deletes the
+  and a rollback whose own check fails have been exercised only against stand-in CLI tests (`tests/unit/deploy-driver.test.mjs`). An update deletes the
   deployment it replaced once the new one answers, keeping the replaced deployment's decision records first.
 - **Checkpoints are kept per instance, in memory.** The SDK's store of trusted C2SP checkpoints has no history across
   instances or cold starts, so protection against a log rolled back or forked across a new instance rests on the
@@ -128,11 +128,11 @@ These are documented decisions, not hidden behavior:
 - **Demo Bank trusts the middleware's headers**, as above. An outside origin behind a rewrite needs its own check; not
   built or proven.
 - **Replay within the signature window is accepted.** A captured signed request can be sent again until `created` plus
-  the window (300 s by default). Recorded live on 2026-11-18: the same signed request was allowed twice. Stopping it
+  the window (300 s by default). Recorded live on 2026-11-18 on an earlier pre-cookbook revision: the same signed request was allowed twice. Stopping it
   needs a nonce store shared by every instance; not built.
 - **No revocation propagation time is claimed.** A revoked agent is refused once the registry status or the log shows
   the revocation, on every instance, with no redeploy. How long that takes depends on DNSid's registry, status caching,
-  log and witnesses. Recorded live twice on 2026-11-18: a disposable agent revoked in the portal was refused `NOT_ACTIVE`; the
+  log and witnesses. Recorded live twice on 2026-11-18 on an earlier pre-cookbook revision: a disposable agent revoked in the portal was refused `NOT_ACTIVE`; the
   portal's revocation time wasn't recorded in either run, so no time to denial is established.
 - **DNSSEC is reported as UNKNOWN** by the SDK's Node.js resolvers, so `DNSID_DNSSEC_MODE=validated` or `required`
   refuses every agent (`DNSSECFailed`; read in the SDK 0.37.0 code and unit-tested with a stub resolver, not run on a

@@ -13,8 +13,11 @@
 # protected API trusts, comma-separated. Unset, this script sets the sandbox
 # organization, dnsid-sandbox.io, and says so; the middleware itself has no
 # default and refuses every request without it. Optional settings
-# (ENV_SETTINGS in src/config.mjs) are passed on when set. Everything is
-# validated before anything is created.
+# (ENV_SETTINGS in src/config.mjs, except DNSID_ALLOWED_HOSTS) are passed on
+# when set; DNSID_ALLOWED_HOSTS is rejected here because staged promotion
+# probes the deployment's *.vercel.app URL (configure custom domains and
+# DNSID_ALLOWED_HOSTS in Vercel after deploying). Everything is validated
+# before anything is created.
 # State: $STATE_DIR/deployment.json (default .deploy/). Output: $DEPLOY_OUT
 # (default $STATE_DIR/deploy.json). DEPLOY_STOP_AFTER=create|deploy stops early
 # (a test hook for teardown after an interrupted deploy).
@@ -36,7 +39,8 @@
 #     project and lists what would be deleted; it installs nothing (npm ci
 #     first, if the pinned CLI isn't there). The decision records of the
 #     deployment it replaces are kept in $STATE_DIR/decisions-<time>.jsonl
-#     before that deployment is deleted. Run against Vercel on 2026-11-30: a
+#     before that deployment is deleted. Recorded against Vercel on 2026-11-30
+#     on an earlier pre-cookbook revision (not yet re-run on this revision): a
 #     staged first deploy, updates adding and removing trust and a setting, a
 #     candidate refused at its own address, and one rolled back after it failed
 #     at production.

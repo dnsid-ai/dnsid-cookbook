@@ -73,11 +73,15 @@ test("the recorded upload hash covers what is uploaded, and only that", t => {
   assert.notEqual(uploadHash(copy), hash, "a changed source file does");
 });
 
-test("ADD-09: the SDK and its dependency graph are locked at 0.37.0, and Node.js 24.x is required", () => {
+test("ADD-09: the SDK and its dependency graph are locked to the docs/security-model.md version, and Node.js 24.x is required", () => {
+  const doc = fs.readFileSync(new URL("../../docs/security-model.md", import.meta.url), "utf8");
+  const stated = new Set([...doc.matchAll(/\bSDK (\d+\.\d+\.\d+)\b/g)].map(match => match[1]));
+  assert.equal(stated.size, 1, `docs/security-model.md should name one SDK version, names: ${[...stated].join(", ") || "none"}`);
+  const [version] = stated;
   const lock = JSON.parse(fs.readFileSync(new URL("../../package-lock.json", import.meta.url), "utf8"));
   const pkg = JSON.parse(fs.readFileSync(new URL("../../package.json", import.meta.url), "utf8"));
   const dnsid = Object.entries(lock.packages).filter(([name]) => name.includes("node_modules/@dnsid-ai/"));
   assert.ok(dnsid.length >= 8);
-  for (const [name, entry] of dnsid) assert.equal(entry.version, "0.37.0", name);
+  for (const [name, entry] of dnsid) assert.equal(entry.version, version, name);
   assert.equal(pkg.engines.node, "24.x");
 });

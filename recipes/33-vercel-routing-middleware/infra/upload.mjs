@@ -1,7 +1,7 @@
 // What a deploy uploads, and one hash of it. The upload is what .vercelignore lets
 // through (its `!name` lines); the hash covers each such file's path and content.
-// infra/vercel.mjs records it with the deployment; the demo's preflight compares it
-// with the files in the checkout, so a call isn't presented from code that changed.
+// infra/vercel.mjs records it with each deployment in .deploy/deployment.json and
+// .deploy/deploy.json.
 
 import crypto from "node:crypto";
 import fs from "node:fs";

@@ -93,9 +93,9 @@ function logDecision(entry) {
  * @param {object} options
  * @param {unknown | (() => unknown)} options.config - Raw configuration, or a
  *   function returning it.
- * @param {"vercel" | "local"} [options.target]
+ * @param {"vercel"} [options.target]
  * @param {() => string[]} [options.hosts] - The hosts served (the deployed entry's servedHosts); any other is
- *   refused. Not checked when omitted (the tests and local runners).
+ *   refused. Not checked when omitted (offline unit tests).
  * @param {(config: object) => Promise<Function>} [options.authorizerFactory] - Override for tests.
  */
 export function createMiddleware({
