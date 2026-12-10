@@ -28,7 +28,7 @@ export const JSON_CERT_LIFETIME_S = 300;
 /** Timeouts for every backend the verifier uses (ms). The static ones are set to the same values in Terraform. */
 export const BACKEND_TIMEOUTS = Object.freeze({ connectTimeout: 1000, firstByteTimeout: 2000, betweenBytesTimeout: 1000 });
 
-/** The only logs lifecycle evidence is read from: DNSid's production and partners logs (decision D-06). */
+/** The only logs lifecycle evidence is read from: DNSid's production and partners logs. */
 export const ALLOWED_LOG_HOSTS = Object.freeze(["log.dnsid.ai", "log.partners.dnsid.ai"]);
 
 /** The DNS-over-HTTPS resolver (a static backend named `doh`). */

@@ -1,4 +1,4 @@
-// Demo Bank's own decisions (ADD-12, the origin side of EDGE-09 and ADD-04): the origin secret, ownership-based account
+// Demo Bank's own decisions: the origin secret, ownership-based account
 // authorization from the verified domain, the Authorization pass-through report, and the ingress and protected-access
 // records the live tests read back.
 import { describe, test } from "node:test";
@@ -50,7 +50,7 @@ test("the origin secret comparison is length-safe", () => {
   for (const [a, b] of [[SECRET, `${SECRET}x`], [SECRET, ""], [null, SECRET]]) assert.equal(constantTimeEqual(a, b), false);
 });
 
-describe("application authorization by ownership (ADD-12)", () => {
+describe("application authorization by ownership", () => {
   test("an agent's own account: derived from its verified domain, served, and recorded as protected access", async () => {
     const { call, events } = bank();
     const own = await accountFor("Agent.Example");

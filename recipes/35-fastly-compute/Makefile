@@ -16,4 +16,5 @@ run:
 	scripts/deploy.sh
 
 clean:
-	@if [ -f "$${STATE_DIR:-$$HOME/.dnsid-fastly-compute/state}/deployment.json" ]; then scripts/teardown.sh; else true; fi
+	@state_dir="$${STATE_DIR:-$$HOME/.dnsid-fastly-compute/state}"; \
+	if [ -s "$$state_dir/terraform.tfstate" ] || [ -s "$$state_dir/suffix" ]; then scripts/teardown.sh; else true; fi

@@ -6,10 +6,10 @@
 //   GET /service/{id}/version/{n}/resource                 the version's links: dnsid_edge_config names its policy slot
 //   GET /resources/stores/config/{id}/items                a slot's entries
 //   GET /service/{id}/version/{n}/validate                 Fastly's own check of a draft (its answer's shape isn't
-//                                                          documented: gate G4; reported, never taken as proof)
+//                                                          documented; reported, never taken as proof)
 //   PUT /service/{id}/version/{n}/activate/staging         staging; deactivate/staging undoes it
 //   GET /service/{id}/version/{n}/domain?include=staging_ips   the staging IP (named in Fastly's staging guide only, the
-//                                                          field not at all: gate G1; none found means no staging)
+//                                                          field name is undocumented; none found means no staging)
 //   PUT /service/{id}/version/{n}/activate                 activation, and reactivation of an earlier version
 // $STATE_DIR/lifecycle.json (never in DEPLOY_OUT; no secrets, no agent) holds `current` (what was last confirmed
 // serving: each service's version, the policy slot, the slot's entries' digest, the bundles' digests, the origin
@@ -85,7 +85,7 @@ export function guardPlan(plan, activeSlot) {
   return problems;
 }
 
-/** The staging address Fastly gives a version's domain (gate G1: any IP address under a key naming staging), or null. */
+/** The staging address Fastly gives a version's domain (any IP address under a key naming staging), or null. */
 export async function stagingAddress(api, service, version, host) {
   const answer = await api("GET", `/service/${encodeURIComponent(service)}/version/${version}/domain?include=staging_ips`);
   const domains = [answer].flat().filter(d => !host || d?.name === host);

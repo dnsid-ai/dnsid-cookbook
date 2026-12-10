@@ -1,4 +1,4 @@
-// The evidence transport (ADD-11, ADD-05, EDGE-07): destinations limited and connection-bound, every resolved address
+// The evidence transport: destinations limited and connection-bound, every resolved address
 // checked, the validated address the one connected to, redirects refused, responses bounded, and the request's
 // backend-request and dynamic-backend caps. Each of the five C2SP guarantees the transport declares has a test here
 // that fails if its behavior is removed.
@@ -178,7 +178,7 @@ describe("bounded responses (boundsResponseDuringRead)", () => {
   });
 });
 
-describe("the request's caps (ADD-05)", () => {
+describe("the request's caps", () => {
   test(`a verification needing backend request ${MAX_BACKEND_REQUESTS + 1} is denied`, async () => {
     const { transport } = setup({ documents: Object.fromEntries(Array.from({ length: MAX_BACKEND_REQUESTS }, (_, i) => [`https://docs.example/${i}.json`, { i }])) });
     let made = 0;

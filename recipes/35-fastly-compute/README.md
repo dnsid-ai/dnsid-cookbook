@@ -14,8 +14,8 @@
 
 > [!IMPORTANT]
 > **Read before deploying:**
-> - **Measured CPU time exceeds Fastly's documented 50 ms limit:** Live measurements on a Fastly sandbox account recorded **406–417 ms of CPU per allowed verification** (`scripts/test-perf.sh`, 2026-11-19) against Fastly's documented 50 ms execution budget. Those requests succeeded on the test account (no `503` terminations observed), but behavior on an account that strictly enforces the 50 ms CPU cap is **not verified**. Run `scripts/test-perf.sh` against your own Fastly account before relying on it in production.
-> - **2026-11-24 staged updates and API activation are tested locally only (`NOT YET TESTED` live on Fastly):** The latest live Fastly run (2026-11-23) verified deploy from nothing, 30/30 live cases, allow-revoke-refuse without redeploy, and ownership-checked teardown. Draft-only Terraform with Fastly API activation, staged `--update`, automatic revert, and `--rollback` were added on 2026-11-24 and verified offline only.
+> - **Measured CPU time exceeds Fastly's documented 50 ms limit:** Earlier live measurements on a pre-cookbook revision against a Fastly sandbox account recorded **406–417 ms of CPU per allowed verification** (`scripts/test-perf.sh`, 2026-11-19) against Fastly's documented 50 ms execution budget. Those requests succeeded on the test account (no `503` terminations observed), but behavior on an account that strictly enforces the 50 ms CPU cap is **not verified**. Run `scripts/test-perf.sh` against your own Fastly account before relying on it in production.
+> - **2026-11-24 staged updates and API activation are tested offline only (`NOT YET TESTED` live on Fastly):** The latest live Fastly run on an earlier pre-cookbook revision (2026-11-23) verified deploy from nothing, 30/30 live cases, allow-revoke-refuse without redeploy, and ownership-checked teardown. Draft-only Terraform with Fastly API activation, staged `--update`, automatic revert, and `--rollback` were added on 2026-11-24 and are verified offline only (`tests/unit/lifecycle.test.mjs`, `tests/unit/ownership.test.mjs`, `tests/unit/inventory.test.mjs`, and `tests/unit/scripts.test.mjs`).
 
 ## What you'll build
 
@@ -46,7 +46,7 @@ For deploying to Fastly (`scripts/deploy.sh`):
 - Fastly CLI logged in (`fastly auth login`), Terraform 1.7 or later, `curl`, and `tar`.
 - A DNSid agent and private key file (for example, issued under `dnsid-sandbox.io`) to send allowed requests.
 
-All eight `@dnsid-ai/*` SDK packages are pinned to `0.37.0` and `@fastly/js-compute` to `4.2.0` in `package.json` and `package-lock.json`.
+All eight `@dnsid-ai/*` SDK packages are pinned to `0.37.0` and the runtime dependencies (`@fastly/js-compute` `4.2.0`, `@noble/curves` `2.4.0`, `@noble/hashes` `2.4.0`, `buffer` `6.0.3`) are exact-pinned in `package.json` and `package-lock.json`. Bumping `@dnsid-ai/*` (grouped in Dependabot) or any of those pinned runtime packages requires re-auditing the Ed25519 hooks ([docs/security-model.md](docs/security-model.md#the-ed25519-hooks)) and updating `AUDITED_SDK` and the version check in `tests/unit/evidence.test.mjs`.
 
 ## Concepts
 
@@ -109,7 +109,7 @@ scripts/teardown.sh
 make test
 ```
 
-Runs the eight core unit test suites under `tests/unit/` covering Demo Bank origin protection, DoH and public-IP address filtering, recorded public C2SP evidence verification and SDK `0.37.0` audit pins, handler/policy decisions, self-checks, Ed25519 shims and turn isolation, and transport bounds.
+Runs the 12 unit test suites under `tests/unit/` covering Demo Bank origin protection, DoH and public-IP address filtering, recorded public C2SP evidence verification and SDK `0.37.0` audit pins, handler/policy decisions, Terraform policy/mock-provider checks, self-checks, Ed25519 shims and turn isolation, transport bounds, staged update/rollback/auto-revert lifecycle and plan guards (`lifecycle.test.mjs`), teardown ownership read-back (`ownership.test.mjs`), account inventory leftover detection (`inventory.test.mjs`), and `deploy.sh`/`teardown.sh`/`state-resources.mjs` end-to-end stand-in tests (`scripts.test.mjs`).
 
 ### Live verification against your Fastly deployment
 
@@ -128,10 +128,34 @@ DEPLOY_OUT=~/.dnsid-fastly-compute/state/deploy.json \
 
 ### Status and security limitations
 
-- **Verified live on Fastly (2026-11-23):** Deploy from nothing, 30/30 live security cases, allow-revoke-refuse on a fresh disposable agent without redeploy, and ownership-checked teardown.
-- **CPU budget (known limitation):** Allowed verifications measured **406–417 ms** CPU on Fastly sandbox (2026-11-19) vs. Fastly's documented 50 ms limit (`cpu-time` fails in `scripts/test-perf.sh`); behavior under an enforced 50 ms cap is untested.
-- **Not yet tested live on Fastly:** 2026-11-24 draft-only Terraform + Fastly API activation, staged `--update`, `--rollback`, `--no-staging`, automatic revert, forced full scan, and forced CPU overrun.
+- **Earlier live Fastly runs (not yet re-run on this cookbook revision):** On an earlier pre-cookbook revision of this integration (2026-11-23), the recipe verified deploy from nothing, 30/30 live security cases, allow-revoke-refuse on a fresh disposable agent without redeploy, and ownership-checked teardown. Those live Fastly runs have not been repeated on this revision.
+- **CPU budget (known limitation):** Allowed verifications measured **406–417 ms** CPU on Fastly sandbox (2026-11-19, earlier pre-cookbook revision) vs. Fastly's documented 50 ms limit (`cpu-time` fails in `scripts/test-perf.sh`); behavior under an enforced 50 ms cap is untested.
+- **Not yet tested live on Fastly:** 2026-11-24 draft-only Terraform + Fastly API activation, staged `--update`, `--rollback`, `--no-staging`, automatic revert, forced full scan, and forced CPU overrun (covered offline by `tests/unit/lifecycle.test.mjs`, `tests/unit/ownership.test.mjs`, `tests/unit/inventory.test.mjs`, and `tests/unit/scripts.test.mjs`).
 - **Other limitations:** No shared replay protection (replays within 300 s accepted); checkpoint history is rebuilt per request (relies on witness cosignature + 300 s freshness); DNSSEC mode (`auto`) and windows are fixed in code; relies on Cloudflare DoH; `GET`/`HEAD` without bodies only. See [docs/security-model.md](docs/security-model.md) for the full security model and Ed25519 shim audit.
+
+### Troubleshooting
+
+Every verifier denial returns `403 Forbidden` with `X-DNSid-Decision: deny`, `X-DNSid-Reason: <reason>`, `Cache-Control: no-store`, and `{"denied_by":"dnsid-edge","reason":"<reason>"}`:
+
+| Reason code | Meaning | What to check |
+|---|---|---|
+| `unsigned`, `malformed_signature`, `signature_count` | Missing, malformed, or multiple RFC 9421 signatures | Send exactly one well-formed RFC 9421 signature (`Signature` + `Signature-Input`) |
+| `signature_invalid` | Cryptographic signature check failed or covered components did not match | Ensure `@method`, `@authority`, and `@target-uri` match the sent request |
+| `signature_expired` | Signature `created` is older than 300 s, more than 30 s in the future, or past `expires` | Check client clock and re-sign |
+| `key_not_found` | Signing `kid` is not in the claimed identity's published JWKS | Use the agent's own key and claimed domain |
+| `identity_not_found`, `identity_unverified`, `dnssec_failed` | Missing or invalid `_dnsid` record, failed DNSSEC validation, or withdrawn record after revocation | Inspect the agent (`node scripts/inspect-identity.mjs <agent>`) |
+| `untrusted_governance` | Agent's governance ID is not on the route's trust list, or fails its key thumbprint pin | Check `DNSID_TRUSTED_GOVERNANCE` and key pins with `scripts/inspect-identity.mjs` |
+| `revoked`, `not_active` | Agent is revoked or retired in its status document or transparency log | Expected for revoked/retired agents |
+| `evidence_stale`, `lifecycle_unverified` | Transparency-log evidence is older than 300 s, future-dated, or failed verification | Check clock and transparency-log health |
+| `evidence_unavailable` | DNS, JWKS, status, or log endpoint did not answer or returned an error | Retry and verify the identity's published hosts |
+| `unsafe_destination`, `destination_not_allowed`, `redirect_refused`, `log_not_allowed` | Target host resolved to a non-public IP, is not HTTPS on port 443, redirected, or is not an allowed DNSid log host | Fix the identity's published URLs or log reference |
+| `backend_unavailable` | Fastly dynamic backends are not enabled on the account | Ask Fastly Support to enable dynamic backends |
+| `backend_request_limit` | Fastly's per-request backend limit was reached (trial accounts allow 10) | Use a non-trial Fastly account |
+| `evidence_budget`, `response_too_large`, `verification_timeout` | Verification exceeded its request/backend cap, response-size cap, or 2,500 ms deadline | Retry; identities exceeding the caps are refused by design |
+| `wrong_host`, `insecure_scheme`, `method_not_allowed`, `body_not_allowed`, `no_route` | Request did not match a protected `GET`/`HEAD` HTTPS route without a body on this host | Send `GET` or `HEAD` over HTTPS with no body to `/accounts` or `/internal` |
+| `config_unavailable` | Config Store policy entry is missing/malformed or the origin secret is missing | Re-deploy if baseline configuration or secrets are missing |
+| `origin_unavailable` | Request verified, but the origin backend failed to answer | Check the `origin` backend and Demo Bank service |
+| `internal_error` | Unexpected internal verifier or Ed25519 hook error | Inspect Compute logs and re-run `make test` |
 
 ## What to try next
 

@@ -1,4 +1,4 @@
-// The deployment's prerequisite check (decision D-10's account requirements), run by scripts/deploy.sh once the service
+// The deployment's prerequisite check (verifying dynamic backends and non-trial backend limits), run by scripts/deploy.sh once the service
 // answers. It needs no DNSid identity and no trust policy, so its answer doesn't depend on either:
 //   dynamic backends  one fetch of DNSid's partners-log checkpoint through the evidence transport: an address resolved
 //                     over DNS over HTTPS, checked, and a dynamic backend bound to it;

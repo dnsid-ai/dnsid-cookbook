@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The performance tests (ADD-01, ADD-05), against a deployment ($DEPLOY_OUT), signing as $DNSID_AGENT_ID with the key at
+// Performance and budget tests against a deployment ($DEPLOY_OUT), signing as $DNSID_AGENT_ID with the key at
 // $DNSID_AGENT_KEY_FILE. What runs depends on the deployment's build (`test_build` in $DEPLOY_OUT):
 //   the plain build          cpu-time: a cold request right after deploy, then repeated ones; the verifier's timings and
 //                            counts, and Fastly's reported CPU time for the service

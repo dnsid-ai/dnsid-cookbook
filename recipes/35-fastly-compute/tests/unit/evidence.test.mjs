@@ -1,8 +1,8 @@
 // Real DNSid evidence, replayed offline: the publicly hosted identity's TXT record, entity and operational keys, status
 // and its partners-log stream bundle (signed and witnessed), recorded through the verifier's transport, verified here by
 // the unmodified SDK's DNSid-managed log registry through the same transport, with the clock set to the capture time.
-// Covers EDGE-05 and EDGE-06 with real log evidence, ADD-09 (a bundle signed with the logs' new keys), the transport's
-// address binding on real answers, and the crypto shim's JavaScript Ed25519 on the real log signatures (ADD-03).
+// Covers revocation and freshness with real log evidence, stream-bundle key verification, the transport's
+// address binding on real answers, and the crypto shim's JavaScript Ed25519 on the real log signatures.
 import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import nodeCrypto from "node:crypto";
@@ -67,7 +67,7 @@ describe("recorded evidence of the hosted identity", () => {
       assert.match(backend.target, /^\d+\.\d+\.\d+\.\d+:443$/);
       assert.equal(backend.sniHostname, backend.hostOverride);
     }
-    // ADD-09's SDK floor: the bundle is signed with one of the logs' stream-bundle keys that SDK 0.37.0 accepts.
+    // The bundle is signed with one of the logs' stream-bundle keys that SDK 0.37.0 accepts.
     const sdk = readFileSync(new URL("../../node_modules/@dnsid-ai/log-c2sp-tlog/dist/index.js", import.meta.url), "utf8");
     assert.ok(sdk.includes(`"${bundleJson().sig.kid}+`), "the bundle's key is in the SDK's managed catalog");
   });
@@ -166,7 +166,7 @@ describe("the two-pass Ed25519 path on real evidence, through the shim (overlapp
   }
 });
 
-describe("stale, future-dated and forged log evidence (EDGE-06)", () => {
+describe("stale, future-dated and forged log evidence", () => {
   const { privateKey } = nodeCrypto.generateKeyPairSync("ed25519");
   // [case, clock, verifyAt options, the reason, what the SDK or the transport said]
   const cases = [
@@ -201,7 +201,7 @@ describe("stale, future-dated and forged log evidence (EDGE-06)", () => {
   }
 });
 
-describe("unavailable evidence (EDGE-07) and revocation (EDGE-05) on real evidence", () => {
+describe("unavailable evidence and revocation on real evidence", () => {
   const gone = () => new Response("gone", { status: 410 });
   const revokedStatus = () => JSON.stringify({ state: "REVOKED", lastTransitionAt: recording.captured_at, revocationReason: "cessationOfOperation" });
   const cases = [
@@ -223,7 +223,7 @@ describe("unavailable evidence (EDGE-07) and revocation (EDGE-05) on real eviden
   }
 });
 
-describe("the pinned runtime (ADD-09)", () => {
+describe("the pinned runtime", () => {
   test("every @dnsid-ai package pinned or installed is an audited one at the audited version; @fastly/js-compute 4.2.0 with its graph", () => {
     const pkg = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8"));
     const lock = JSON.parse(readFileSync(new URL("../../package-lock.json", import.meta.url), "utf8"));

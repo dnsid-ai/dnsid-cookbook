@@ -1,4 +1,4 @@
-// The trusted-governance input on its way to the verifier (EDGE-04): DNSID_TRUSTED_GOVERNANCE → Terraform's
+// The trusted-governance input on its way to the verifier: DNSID_TRUSTED_GOVERNANCE → Terraform's
 // infra/policy.tf → the Config Store entry `trusted.accounts` → the verifier's policy. An entity-key pin is an RFC 7638
 // base64url thumbprint and case-sensitive, so it must arrive byte for byte; the governance name is a DNS name, which the
 // verifier normalizes. With Terraform on the PATH the real expression is evaluated by `terraform console`, and
@@ -54,8 +54,9 @@ async function allowedWith(trustedEntry) {
   return res;
 }
 
-describe("trusted governance from the Terraform input to the policy (EDGE-04)", () => {
-  test("Terraform's own test of the configuration, against a mock Fastly provider", { skip: !hasTerraform && "terraform is not on the PATH" }, () => {
+describe("trusted governance from the Terraform input to the policy", () => {
+  test("Terraform's own test of the configuration, against a mock Fastly provider", { skip: !hasTerraform && !process.env.CI && "terraform is not on the PATH" }, () => {
+    assert.ok(hasTerraform, "terraform must be on PATH in CI");
     const dir = mkdtempSync(path.join(tmpdir(), "dnsid-infra-test-"));
     try {
       cpSync(infra, path.join(dir, "infra"), { recursive: true, filter: f => !f.includes(".terraform") || f.endsWith(".terraform.lock.hcl") });
@@ -88,7 +89,8 @@ describe("trusted governance from the Terraform input to the policy (EDGE-04)", 
     assert.equal(res.headers.get("x-dnsid-reason"), /[AEIMQUYcgkosw048]$/.test(lowered) ? "untrusted_governance" : "config_unavailable");
   });
 
-  test("the deploy-time checks agree with the verifier's loader on both routes' lists: check-trust exactly, Terraform's validation refuses all it refuses", { skip: !hasTerraform && "terraform is not on the PATH" }, () => {
+  test("the deploy-time checks agree with the verifier's loader on both routes' lists: check-trust exactly, Terraform's validation refuses all it refuses", { skip: !hasTerraform && !process.env.CI && "terraform is not on the PATH" }, () => {
+    assert.ok(hasTerraform, "terraform must be on PATH in CI");
     const pin = `${"A".repeat(42)}E`;
     for (const route of ["accounts", "internal"]) for (const input of ["dnsid-sandbox.io", ` a.example , b.example#${pin}|${"B".repeat(42)}A `, "x.example.", "a.example,,b.example", "bücher.example",
       "a.example,A.Example.", "a.example#AbC_dEf-123", `a.example#${"A".repeat(42)}B`, "a.example#x#y", "a.example,a.example", `a.example#${pin},a.example`,

@@ -6,7 +6,7 @@
 // if set, name an active identity whose allowed requests are sent between the attempts; an agent refused as
 // identity_not_found, its record gone, fails the case, which says so). Writes $LIVE_OUT/report.json:
 // {"cases": [{"id", "edge", "expect", "got", "pass", "detail", "origin_evidence", "evidence"}], "controls": [...]}, and
-// $LIVE_OUT/evidence.jsonl, every raw record read back. Case IDs are the acceptance matrix's.
+// $LIVE_OUT/evidence.jsonl, every raw record read back. Case IDs group each check by security property.
 //
 // Every case asserts the status, the producer (the verifier's 403 carries X-DNSid-Decision: deny and denied_by
 // dnsid-edge; Demo Bank's carries denied_by demo-bank; Fastly's own statuses carry neither) and what the origin saw,

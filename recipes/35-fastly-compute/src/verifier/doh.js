@@ -1,7 +1,7 @@
 // DNS over HTTPS (Cloudflare's JSON API): the identity's `_dnsid` TXT record for the SDK, and the A/AAAA records of
 // every evidence host for the transport's address check. Compute has no DNS API. DNSSEC: the resolver's AD bit maps to
 // VALID, no AD to UNSIGNED, and a SERVFAIL carrying a DNSSEC extended error (RFC 8914 codes 1-12) to FAILED, which the
-// SDK's `auto` mode rejects (decision D-04). The TXT parser follows Cloudflare recipe 32.
+// SDK's `auto` mode rejects. The TXT parser follows Cloudflare recipe 32.
 import { DNSSECState } from "@dnsid-ai/protocol";
 
 import { deny } from "./errors.js";

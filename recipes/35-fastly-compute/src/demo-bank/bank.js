@@ -1,6 +1,6 @@
 // Demo Bank: the sample API behind the verifier, with synthetic data only. It makes its own decisions after the edge's:
 //   - it answers only requests carrying the origin secret (constant-time comparison); everything else is its own 403;
-//   - it trusts X-DNSid-Verified-Domain only with the secret, and authorizes by ownership (decision D-17): each verified
+//   - it trusts X-DNSid-Verified-Domain only with the secret, and authorizes by ownership: each verified
 //     agent domain owns one synthetic account, acct-<first 12 hex of SHA-256(lowercased domain)>, and no other.
 // It records two kinds of event per X-Test-Id: ingress (every request that reaches it) and protected access (every
 // response that served account or internal data). The live tests read them back through /__evidence, which needs the

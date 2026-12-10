@@ -1,5 +1,5 @@
 // The verifier's test-only builds (scripts/build.mjs --test-build <name>), each for a separate deployment the
-// performance tests use (scripts/test-perf.mjs; ADD-01, ADD-05). Each wraps the published handler from outside
+// performance tests use (scripts/test-perf.mjs). Each wraps the published handler from outside
 // (test-build-entry.js is their entry point), so the published program carries none of it:
 //   full-scan    the log's stream bundle is withheld (answered as the log package's 404), so it scans the log instead;
 //   cpu-overrun  200 ms of CPU just before the origin request: past Fastly's 50 ms limit, so Fastly should end the

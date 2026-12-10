@@ -1,7 +1,7 @@
 // The verifier's request handler end to end in Node: real RFC 9421 signatures, real DNSid records and keys, the real
 // SDK identity verifier and the real evidence transport over a fake Fastly platform; only the log is a stub (the real
-// log is in evidence.test.mjs). Covers the local rows of the acceptance matrix: EDGE-01 to EDGE-09, ADD-01, ADD-02's
-// framing cases, ADD-04, ADD-05's budget cases, ADD-07 and ADD-08.
+// log is in evidence.test.mjs). Covers allow/deny decisions, header stripping, request framing,
+// budgets, replay behavior, and response contracts.
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
@@ -60,7 +60,7 @@ const VERIFIED = { "x-dnsid-verified-domain": "agent.example", "x-dnsid-governan
 const originHeaders = (origin, ...extra) => Object.fromEntries([...Object.keys(VERIFIED), ...extra].map(name => [name, origin.headers.get(name)]));
 const denies = async (request, reason, options) => assertVerifierDenial(await run(await request, options), reason);
 
-describe("allowed requests (EDGE-01)", () => {
+describe("allowed requests", () => {
   test("a valid signed GET from an ACTIVE, trusted identity is forwarded with the verifier's headers", async () => {
     const out = await run(await signed("/accounts?b=2&a=1", { headers: { authorization: "Bearer reader-token" } }));
     assert.equal(out.res.status, 200);
@@ -93,14 +93,14 @@ describe("allowed requests (EDGE-01)", () => {
     assert.equal(out.world.calls.origin.length, 1);
   });
 
-  test("a replay of the same signed request within its window is accepted (ADD-07, documented limitation)", async () => {
+  test("a replay of the same signed request within its window is accepted (documented limitation)", async () => {
     const request = await signed();
     assert.equal((await run(request.clone())).res.status, 200);
     assert.equal((await run(request.clone())).res.status, 200);
   });
 });
 
-describe("forged identity headers never reach the origin (ADD-04)", () => {
+describe("forged identity headers never reach the origin", () => {
   test("caller-supplied X-DNSid-* and X-Origin-Auth are removed before the verifier sets its own", async () => {
     const out = await run(await signed("/accounts", {
       headers: { "x-dnsid-verified-domain": "victim.example", "X-DNSid-Governance": "dnsid-sandbox.io", "x-dnsid-anything": "1", "x-origin-auth": "guess" }
@@ -110,7 +110,7 @@ describe("forged identity headers never reach the origin (ADD-04)", () => {
   });
 });
 
-describe("missing or invalid signatures (EDGE-02)", () => {
+describe("missing or invalid signatures", () => {
   async function twoSignatures() {
     const [a, b] = [await signed("/accounts", { label: "sig1" }), await signed("/accounts", { label: "sig2" })];
     const headers = new Headers();
@@ -138,12 +138,12 @@ describe("missing or invalid signatures (EDGE-02)", () => {
   });
 });
 
-describe("claimed identities (EDGE-03)", () => {
+describe("claimed identities", () => {
   test("one identity's key claiming another real identity", () => denies(signed("/accounts", { claim: "other-agent.example" }), "key_not_found"));
   test("a valid signature claiming a domain with no DNSid identity", () => denies(signed("/accounts", { claim: "nobody.example" }), "identity_not_found"));
 });
 
-describe("governance (EDGE-04)", () => {
+describe("governance", () => {
   test("an untrusted governance is refused by policy, and the trusted agent on the restricted route, with no setting changed", async () => {
     await denies(signed("/accounts", {}, untrusted), "untrusted_governance");
     await denies(signed("/internal"), "untrusted_governance");
@@ -158,7 +158,7 @@ describe("governance (EDGE-04)", () => {
     denies(signed(), "untrusted_governance", { env: { openConfig: policyStore({ trusted: `trusted.example#${"A".repeat(43)}` }) } }));
 });
 
-describe("lifecycle (EDGE-05)", () => {
+describe("lifecycle", () => {
   test("a registry status of REVOKED", () => denies(signed("/accounts", {}, revokedStatus), "revoked"));
   test("status still ACTIVE while the log's history shows the revocation: the log check alone refuses", () => denies(signed("/accounts", {}, revokedInLog), "revoked"));
   test("a RETIRED identity", () => denies(signed("/accounts", {}, retired), "not_active"));
@@ -166,7 +166,7 @@ describe("lifecycle (EDGE-05)", () => {
     denies(signed("/accounts", {}, revokedStatus), "revoked", { world: { overrides: { "https://revoked.example/.well-known/jwks.json": () => new Response("gone", { status: 410 }) } } }));
 });
 
-describe("evidence freshness (EDGE-06)", () => {
+describe("evidence freshness", () => {
   const cases = [
     ["lifecycle evidence older than 300 s", log => { log.freshnessTime = new Date(Date.now() - 301_000); }, "evidence_stale"],
     ["lifecycle evidence more than 5 s in the future", log => { log.freshnessTime = new Date(Date.now() + 10_000); }, "evidence_stale"],
@@ -181,7 +181,7 @@ describe("evidence freshness (EDGE-06)", () => {
   }
 });
 
-describe("dependencies unavailable (EDGE-07)", () => {
+describe("dependencies unavailable", () => {
   test("DNS-over-HTTPS unreachable or 503, or the ku, ek or su document answering 500", async () => {
     const fail = () => new Response("fail", { status: 500 });
     for (const world of [
@@ -262,13 +262,13 @@ describe("dependencies unavailable (EDGE-07)", () => {
   });
 });
 
-describe("signature expiration (EDGE-08)", () => {
+describe("signature expiration", () => {
   test("created an hour ago or an hour in the future", async () => {
     for (const offset of [-3600, 3600]) await denies(signed("/accounts", { created: Math.floor(Date.now() / 1000) + offset }), "signature_expired");
   });
 });
 
-describe("routes, methods, framing and Host (EDGE-09, ADD-02, ADD-08)", () => {
+describe("routes, methods, framing and Host", () => {
   test("POST, PUT, DELETE, PATCH and OPTIONS are refused", async () => {
     for (const method of ["POST", "PUT", "DELETE", "PATCH", "OPTIONS"]) await denies(signed("/accounts", { method }), "method_not_allowed");
   });
@@ -305,7 +305,7 @@ describe("routes, methods, framing and Host (EDGE-09, ADD-02, ADD-08)", () => {
   });
 });
 
-describe("response contract (ADD-01)", () => {
+describe("response contract", () => {
   test("a missing Config Store entry, a Config Store that can't be opened, or no origin secret is a denial, not an open route", async () => {
     await denies(signed(), "config_unavailable", { env: { readOriginSecret: async () => null } });
     await denies(signed(), "config_unavailable", { env: { openConfig: () => () => null } });

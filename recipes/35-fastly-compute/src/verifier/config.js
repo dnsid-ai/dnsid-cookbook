@@ -1,5 +1,5 @@
 // The service's policy, read from the Config Store linked to it (`dnsid_edge_config`), so a policy change needs no new
-// package (decision D-13). Entries:
+// package. Entries:
 //   host              the verifier's own hostname (requests for any other Host are refused)
 //   origin_host       the origin's hostname (the `origin` backend)
 //   routes            comma-separated route names; route `accounts` protects /accounts and everything below it

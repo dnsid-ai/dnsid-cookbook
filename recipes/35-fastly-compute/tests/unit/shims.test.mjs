@@ -1,4 +1,4 @@
-// The build-time shims (ADD-03): the crypto shim's SHA-256 and Ed25519 against Node's crypto as the reference, the
+// The build-time shims: the crypto shim's SHA-256 and Ed25519 against Node's crypto as the reference, the
 // Buffer shim's base64url against Node's Buffer, the AbortController polyfill, and the Ed25519 pre-verification table.
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";

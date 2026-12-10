@@ -1,4 +1,4 @@
-// The deployment's prerequisite self-check (src/verifier/selfcheck.js, D-10, QS-01): confirmed, confirmed missing, or
+// The deployment's prerequisite self-check (src/verifier/selfcheck.js): confirmed, confirmed missing, or
 // inconclusive, independent of any identity or trust policy; usable only with the deployment's token.
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";

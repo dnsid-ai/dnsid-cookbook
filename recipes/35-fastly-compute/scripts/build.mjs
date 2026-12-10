@@ -7,9 +7,9 @@
 //
 // node scripts/build.mjs [--target verifier|demo-bank|all|<comma list>] [--profile deployed|local]
 //                         [--test-build full-scan|cpu-overrun] [--out <build dir>] [--pkg-dir <dir, default pkg>]
-//   --profile local is for the tests under Viceroy only (decision D-16): it also takes
+//   --profile local is for local test builds only: it also takes
 //   --local-ca <pem file> --evidence-port <port> --private-hosts <comma list>, and is never packaged.
-//   --test-build is for the performance tests' separate deployments only (ADD-01, ADD-05): the verifier wrapped by
+//   --test-build is for the performance tests' separate deployments only: the verifier wrapped by
 //   scripts/lib/test-build-entry.js (scripts/lib/test-builds.mjs), packaged as pkg/test/dnsid-edge-<test build>.tar.gz,
 //   never as pkg/dnsid-edge.tar.gz, which only the plain build writes and which is what gets published.
 import { execFileSync } from "node:child_process";

@@ -7,7 +7,7 @@
 //      check and Host, so Fastly connects to exactly the address that was checked (no second resolution: rebinding
 //      can't redirect it);
 //   4. treats any 3xx as an error, sends no credentials, and counts bytes while reading, stopping at the cap.
-// That is what makes the five C2SP fetch guarantees it declares to the SDK's log package true (decision D-18).
+// That is what makes the five C2SP fetch guarantees it declares to the SDK's log package true.
 //
 // It also keeps the request's counters (backend requests, dynamic backends, bytes) and enforces their caps, races every
 // fetch against the request's deadline, and rechecks the deadline after every `new Backend()`, which can block.
@@ -24,7 +24,7 @@ import { deny, describe, isDenial } from "./errors.js";
 
 const toHex = bytes => Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
 
-/** The SDK transport's "private or loopback" test, used only for the local build's named private hosts (D-16). */
+/** The SDK transport's "private or loopback" test, used only for the local test build's named private hosts. */
 function isPrivateOrLoopback(address) {
   const v4 = parseIpv4(address);
   if (v4) {
@@ -299,7 +299,7 @@ export function createEvidenceTransport({ platform, budget, profile, limits = {}
     return host === allowed || (boundary === true && host.endsWith(`.${allowed}`));
   }
 
-  /** The SDK's JSON fetcher (ek, ku, su). `tlsCert.notAfter` is a cache bound, not the peer certificate (F-12). */
+  /** The SDK's JSON fetcher (ek, ku, su). `tlsCert.notAfter` is a cache bound, not the peer certificate. */
   const jsonFetcher = (url, opts = {}) => guarded(async () => {
     opts.signal?.throwIfAborted();
     const parsed = validateUrl(url);
