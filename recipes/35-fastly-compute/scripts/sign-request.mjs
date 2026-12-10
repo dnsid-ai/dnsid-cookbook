@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 // Signs one GET or HEAD request as a DNSid agent (RFC 9421, the recipe's own signing library: @method, @authority,
-// @target-uri, created, nonce) and sends it once. Run it from the recipe directory after `npm ci` (the recipe ships it as
-// scripts/sign-request.mjs, the skill a copy):
+// @target-uri, created, nonce) and sends it once. Run it from the recipe directory after `npm ci`:
 //   node scripts/sign-request.mjs --agent <agent-domain> --key-file <private JWK file> \
 //     --url <endpoint>/<route> [--method GET|HEAD]
 // <endpoint> is `endpoint` in deploy.json, which already starts with https:// (the verifier refuses plain HTTP).

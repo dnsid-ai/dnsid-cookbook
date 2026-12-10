@@ -1,5 +1,5 @@
 # The verifier's Compute package manifest. Terraform (infra/) creates the service, its backends and its stores;
-# scripts/build.mjs builds the package. Local runs under Viceroy get their own manifest from the tests.
+# scripts/build.mjs builds the package.
 manifest_version = 3
 name = "dnsid-edge"
 description = "DNSid verification of RFC 9421 signed agent requests at the Fastly edge"

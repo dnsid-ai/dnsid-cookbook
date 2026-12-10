@@ -2,7 +2,7 @@
 // Read-only: verifies a DNSid identity the way the Fastly verifier does (DNS over HTTPS, every evidence host's
 // addresses checked, the DNSid-managed log registry, the 300 s freshness limit) and prints its governance ID, entity-key
 // thumbprint (for a pin), DNSSEC state, status, logged state, completeness mode and evidence age. Run it from the recipe
-// directory after `npm ci` (the recipe ships it as scripts/inspect-identity.mjs, the skill a copy):
+// directory after `npm ci`:
 //   node scripts/inspect-identity.mjs <agent-domain> [--trust <trusted.<route> value>]
 // --trust takes a `trusted.<route>` value as the Config Store holds it (IDs, each optionally pinned `<id>#<thumbprint>`),
 // read by the recipe's own policy loader.

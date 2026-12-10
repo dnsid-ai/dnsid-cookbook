@@ -2,7 +2,6 @@ node_modules/
 bin/
 pkg/
 .build/
-.viceroy/
 *.tfstate*
 .terraform/
 .terraform.lock.hcl.bak

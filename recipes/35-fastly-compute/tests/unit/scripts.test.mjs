@@ -1137,7 +1137,7 @@ describe("teardown.sh", () => {
     mkdirSync(lock);
     writeFileSync(path.join(lock, "pid"), `${process.pid}\n`);   // a live process holds it
     writeFileSync(ctx.log, "");
-    for (const [name, args] of [["teardown.sh", ""], ["deploy.sh", "--update"], ["deploy.sh", "--record"]]) {
+    for (const [name, args] of [["teardown.sh", ""], ["deploy.sh", "--update"], ["deploy.sh", "--record"], ["deploy.sh", "--dry-run"]]) {
       const { code, out } = await script(name, { TEST_ARGS: args });
       assert.notEqual(code, 0, name);
       assert.match(out, new RegExp(`${name.replace(".", "\\.")}: another deploy\\.sh or teardown\\.sh \\(pid ${process.pid}\\) is working on .*; nothing was changed`), name);
@@ -1154,12 +1154,13 @@ describe("teardown.sh", () => {
   test("a lock left by a process that is gone, taken over by 40 runs at once: exactly one holds it, in every round", async () => {
     const state = path.join(ctx.dir, "race");
     const holders = path.join(state, "holders");
-    const taker = `. ${JSON.stringify(path.join(root, "scripts/lib/lock.sh"))}; take_lock taker; echo $$ >> ${JSON.stringify(holders)}; sleep 2`;
+    const lockScript = path.join(root, "scripts/lib/lock.sh");
+    const taker = '. "$1"; take_lock taker; echo $$ >> "$2"; sleep 2';
     for (let round = 1; round <= 8; round++) {
       rmSync(state, { recursive: true, force: true });
       mkdirSync(path.join(state, "lock"), { recursive: true });
       writeFileSync(path.join(state, "lock", "pid"), `${spawnSync("true").pid}\n`);
-      const runs = await Promise.all(Array.from({ length: 40 }, () => run("bash", ["-c", taker], { env: { ...process.env, STATE_DIR: state } })
+      const runs = await Promise.all(Array.from({ length: 40 }, () => run("bash", ["-c", taker, "_", lockScript, holders], { env: { ...process.env, STATE_DIR: state } })
         .then(() => 0, error => error.code)));
       const held = readFileSync(holders, "utf8").trim().split("\n");
       assert.equal(held.length, 1, `round ${round}: ${held.length} holders`);

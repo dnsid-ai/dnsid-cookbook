@@ -76,8 +76,10 @@ mkdir -p "$STATE_DIR"
 
 say() { printf '== %s\n' "$*"; }
 die() { printf 'deploy.sh: %s\n' "$*" >&2; exit 1; }
-# One run at a time on $STATE_DIR (scripts/lib/lock.sh); a dry run changes nothing and takes no lock.
-[ -n "$dry_run" ] || { . scripts/lib/lock.sh; take_lock deploy.sh; }
+# One run at a time on $STATE_DIR (scripts/lib/lock.sh), including --dry-run (which builds pkg/, initializes Terraform,
+# and runs terraform plan).
+. scripts/lib/lock.sh
+take_lock deploy.sh
 
 # The record's place: never the state, the suffix or anything else the recipe keeps in $STATE_DIR (a record written over
 # them would leave a deployment teardown can't find), and writable, before anything is applied.
@@ -323,12 +325,22 @@ fi
 
 tf_init
 
+# Dry runs write plan and tfvars scratch files to a temporary folder cleaned up on exit so they never touch $STATE_DIR.
+work_dir="$STATE_DIR"
+dry_tmp=""
+if [ -n "$dry_run" ]; then
+  dry_tmp="$(mktemp -d "${TMPDIR:-/tmp}/dnsid-fastly-dryrun.XXXXXX")"
+  work_dir="$dry_tmp"
+  cleanup_dry_tmp() { rm -rf "$dry_tmp"; }
+  trap 'cleanup_dry_tmp; release_lock' EXIT
+fi
+
 # An update first finds on Fastly what serves (scripts/lib/lifecycle.mjs): the policy slot the active verifier links is
 # kept exactly as Fastly serves it, the other is the candidate this apply writes; it settles an earlier update that was
 # interrupted, and checks the deployment on production with the readiness agent before anything changes.
 plan_vars=()
 if [ -n "$existing" ]; then
-  vars="$STATE_DIR/update.tfvars.json"
+  vars="$work_dir/update.tfvars.json"
   rc=0
   node scripts/lib/lifecycle.mjs prepare "$STATE_DIR/terraform.tfstate" "$life" "$DEPLOY_OUT" "$vars" "$(printf '%s' "$DNSID_TRUSTED_GOVERNANCE" | tr -d ' ')" ${dry_run:+--dry-run} || rc=$?
   case "$rc" in
@@ -345,17 +357,17 @@ fi
 # The plan, saved and applied as it is: what is said here is what is applied. Each Config Store entry is said kept or
 # changed (an entry edited in Fastly since the last apply shows as changed back) before anything is applied; from
 # nothing, each is said new, read from infra/main.tf and the plan's inputs (scripts/lib/policy-plan.mjs says why).
-plan="$STATE_DIR/deploy.tfplan"
+plan="$work_dir/deploy.tfplan"
 terraform -chdir=infra plan -input=false -out="$plan" -var "trusted_governance=$DNSID_TRUSTED_GOVERNANCE" ${restricted_var[@]+"${restricted_var[@]}"} -var "verifier_package=$verifier_package" ${plan_vars[@]+"${plan_vars[@]}"}
-terraform -chdir=infra show -json "$plan" > "$STATE_DIR/plan.json"
+terraform -chdir=infra show -json "$plan" > "$work_dir/plan.json"
 if [ -n "$existing" ]; then
-  node scripts/lib/policy-plan.mjs "$candidate_slot" "$(node -e 'process.stdout.write(JSON.stringify(require(process.argv[1]).kept_policy))' "$vars")" < "$STATE_DIR/plan.json"
+  node scripts/lib/policy-plan.mjs "$candidate_slot" "$(node -e 'process.stdout.write(JSON.stringify(require(process.argv[1]).kept_policy))' "$vars")" < "$work_dir/plan.json"
   # The guard: a plan that would change the active slot, activate or stage a service, or delete anything is never applied.
-  node scripts/lib/lifecycle.mjs guard "$active_slot" < "$STATE_DIR/plan.json" || { rm -f "$plan"; die "the plan would change what serves (above); nothing was applied"; }
+  node scripts/lib/lifecycle.mjs guard "$active_slot" < "$work_dir/plan.json" || { rm -f "$plan"; die "the plan would change what serves (above); nothing was applied"; }
 else
-  node scripts/lib/policy-plan.mjs < "$STATE_DIR/plan.json"
+  node scripts/lib/policy-plan.mjs < "$work_dir/plan.json"
 fi
-rm -f "$STATE_DIR/plan.json"
+rm -f "$work_dir/plan.json"
 if [ -n "$dry_run" ]; then
   rm -f "$plan"
   say "dry run: what scripts/deploy.sh${update:+ --update} would create or change (above); nothing is applied and no secret is written"

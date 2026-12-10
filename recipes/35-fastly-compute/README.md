@@ -113,7 +113,7 @@ Runs the 12 unit test suites under `tests/unit/` covering Demo Bank origin prote
 
 ### Live verification against your Fastly deployment
 
-Send one signed request or run the full live and performance suites:
+Send one signed request or run the full live, update/rollback, and performance suites:
 
 ```bash
 node scripts/sign-request.mjs --agent <agent-domain> --key-file <key-file> --url "$(node -p 'require(process.env.HOME + "/.dnsid-fastly-compute/state/deploy.json").endpoint')/accounts"
@@ -121,6 +121,10 @@ node scripts/sign-request.mjs --agent <agent-domain> --key-file <key-file> --url
 DEPLOY_OUT=~/.dnsid-fastly-compute/state/deploy.json MODE=live \
   DNSID_AGENT_ID=<agent-domain> DNSID_AGENT_KEY_FILE=<key-file> OTHER_AGENT_ID=<second-agent-domain> \
   LIVE_OUT=./live-out scripts/test-live.sh
+
+DEPLOY_OUT=~/.dnsid-fastly-compute/state/deploy.json \
+  DNSID_AGENT_ID=<agent-domain> DNSID_AGENT_KEY_FILE=<key-file> \
+  LIVE_OUT=./live-out scripts/test-update-live.sh
 
 DEPLOY_OUT=~/.dnsid-fastly-compute/state/deploy.json \
   DNSID_AGENT_ID=<agent-domain> DNSID_AGENT_KEY_FILE=<key-file> scripts/test-perf.sh

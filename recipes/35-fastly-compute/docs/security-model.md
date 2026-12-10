@@ -140,10 +140,11 @@ checks below are repeated on the new version's source, then `AUDITED_SDK` is upd
 
 **What the tests show.** `tests/unit/evidence.test.mjs` corrupts, on its own, each of the three signatures the
 rehearsal can reach (the log's on a checkpoint, the witness's cosignature, and the stream bundle's) in recorded real
-evidence, and the authoritative pass refuses each (both alone and under overlapping verifications). Two mutant controls
-verified against Fastly's local Compute runtime confirmed the refusals rest on that pass: a Web Crypto stub answering
-"valid" for everything causes each corrupted signature to be accepted (`ACTIVE`), and a recorder left answering in the
-authoritative pass is refused by the hooks' own check (`internal_error`). The test of a changed stream bundle state
+evidence, and the authoritative pass refuses each (both alone and under overlapping verifications). In an earlier
+pre-cookbook test run against Fastly's local Compute runtime, two mutant controls also confirmed the refusals rest on
+that pass: a Web Crypto stub answering
+"valid" for everything caused each corrupted signature to be accepted (`ACTIVE`), and a recorder left answering in the
+authoritative pass was refused by the hooks' own check (`internal_error`). The test of a changed stream bundle state
 isn't one of them: a content check refuses it whatever the signature says.
 
 **Finding: overlapping verifications could accept a forged signature.** As the hooks stood before the turn (to
