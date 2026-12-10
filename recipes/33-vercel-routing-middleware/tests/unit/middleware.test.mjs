@@ -188,7 +188,9 @@ test("ADD-04 (fixture): caller X-DNSid-* and x-middleware-* headers never reach 
   assert.equal(forwarded.filter(name => name.startsWith("x-dnsid-")).length, 3);
   assert.ok(!forwarded.some(name => name.startsWith("x-middleware-")));
   assert.equal(response.headers.get("x-middleware-request-x-dnsid-verified-domain"), AGENT);
-  assert.ok(![...response.headers.values()].includes("forged.dnsid-edge-fixture.net"));
+  for (const value of response.headers.values()) {
+    assert.notEqual(value, "forged.dnsid-edge-fixture.net");
+  }
 
   // Unsigned requests carrying the headers some frameworks use to skip middleware are still verified.
   for (const name of ["x-middleware-subrequest", "x-middleware-override-headers", "x-middleware-request-x-dnsid-route", "x-middleware-next"]) {
