@@ -1,6 +1,6 @@
 # Demo Bank, the sample API the verifier protects, for Cloud Run. Build from this directory (demo-bank/), for Cloud Run's
 # platform:
-#   docker build --platform linux/amd64 -t <tag> origin
+#   docker build --platform linux/amd64 -t <tag> demo-bank
 # The build context is only what .dockerignore lets in: package.json, server.ts, LICENSE. It has no dependencies.
 #
 # Base: the same pinned Node.js 24.22.3 image as the verifier (see ../Dockerfile).

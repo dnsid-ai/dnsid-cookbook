@@ -51,7 +51,7 @@ The `@dnsid-ai/*` SDK packages are pinned to `0.37.0` in `package.json` and `pac
 - **Governance ID** — the organization accountable for an agent. `DNSID_TRUSTED_GOVERNANCE` is mandatory; the verifier refuses to start without it.
 - **RFC 9421 signature** — detached `Signature` and `Signature-Input` headers covering method, authority, and target URI within a bounded `created` window (300 s default, 5 s clock skew).
 - **Service Extensions authorization extension** — Google Cloud's gRPC (`envoy.service.ext_proc.v3.ExternalProcessor`) callout from a global external Application Load Balancer (`fail_open = false`). It inspects headers only (no request bodies), so only `GET` and `HEAD` without bodies are permitted.
-- **Origin attestation (`x-dnsid-attestation`)** — a short-lived HMAC proof minted by the verifier over the verified identity, route, and timestamp so Demo Bank rejects requests that reach it without passing through the verifier during Google's policy rollout window.
+- **Origin attestation (`x-dnsid-attestation`)** — a short-lived HMAC proof minted by the verifier over the verified identity (agent domain and governance ID) and timestamp only (not the HTTP method or route) so Demo Bank rejects requests that reach it without passing through the verifier during Google's policy rollout window.
 
 ## Running system
 
@@ -118,7 +118,7 @@ make clean
 make test
 ```
 
-Runs `tsc --noEmit` and the 12 core unit test suites under `tests/unit/` covering `ext_proc` wire parsing, preconditions, RFC 9421 signatures, governance/pins, C2SP lifecycle & checkpoint rules, verifier callout/gRPC service, outbound transport guards, response formatting, and Demo Bank attestation/entitlement.
+Runs `tsc --noEmit` and the 24 unit test suites under `tests/unit/` covering `ext_proc` wire parsing, preconditions, RFC 9421 signatures, governance/pins, C2SP lifecycle & checkpoint rules, shared material caching, verifier callout/gRPC service and executable startup, outbound transport guards, response formatting, forwarding, Demo Bank attestation/entitlement, Cloud Build/Docker/Terraform build configs, container smoke cleanup, deploy/teardown/inventory/sample-API tooling, live-test helpers, and the DNSid Local mode lifecycle.
 
 ### Live verification against your Google Cloud deployment
 
@@ -134,9 +134,9 @@ DEPLOY_OUT=~/.local/state/dnsid-gcp-service-extensions/<project>/deploy-out.json
 
 ### Status and security limitations
 
-- **Verified live on Google Cloud:** Deployed from nothing (682 s), passed all 30 live cases plus allow-revoke-refuse on a fresh disposable agent without redeploy, and tore down cleanly (216 s) on 2026-11-22; DNSid Local `make verify` passed all 9 checks against a running DNSid Local on 2026-11-19.
-- **Not yet tested live:** `--update` read-back and `--record-account` ownership checks, signed deploy readiness when an agent is passed to `deploy.sh`, signed unserved-authority refusal, Application Default Credentials login (live runs used a short-lived token), custom deployer roles (`infra/deployer-role.yaml`), and `make verify` starting its own isolated DNSid Local instance.
-- **Known limitations:** The origin's `x-dnsid-attestation` check is mandatory (Google applies new authorization policies gradually, and requests were observed reaching Demo Bank before policy enforcement completed); replay within the 300 s signature window is accepted (no shared nonce store); `GET`/`HEAD` without bodies only; C2SP checkpoints live in per-instance memory; quick start uses a 7-day self-signed IP certificate; DNSSEC defaults to `auto` (`validated`/`required` refuse all agents under the SDK's resolvers). See [docs/operating.md](docs/operating.md) for operational details.
+- **Earlier live Google Cloud runs (not yet re-run on this cookbook revision):** On an earlier pre-cookbook revision of this integration, the project deployed from nothing (682 s), passed all 30 live cases plus allow-revoke-refuse on a fresh disposable agent without redeploy, and tore down cleanly (216 s) on 2026-11-22; DNSid Local `make verify` also passed all 9 checks against a running DNSid Local on 2026-11-19. Those live Google Cloud runs have not been repeated on this revision; CI runs `make verify` end to end against an isolated DNSid Local instance on every PR.
+- **Not yet tested live on Google Cloud:** `--update` read-back and `--record-account` ownership checks, signed deploy readiness when an agent is passed to `deploy.sh`, signed unserved-authority refusal, Application Default Credentials login (live runs used a short-lived token), and custom deployer roles (`infra/deployer-role.yaml`).
+- **Known limitations:** The origin's `x-dnsid-attestation` check is mandatory (Google applies new authorization policies gradually, and requests were observed reaching Demo Bank before policy enforcement completed) and covers verified identity and timestamp only (not HTTP method or path); Terraform passes `DNSID_ATTESTATION_KEY` as a plaintext Cloud Run environment variable (readable by any project principal with `run.services.get`, e.g. `roles/run.viewer`, so production deployments should move it to Secret Manager mounted via `secret_key_ref`); replay within the 300 s signature window is accepted (no shared nonce store); `GET`/`HEAD` without bodies only; C2SP checkpoints live in per-instance memory; quick start uses a 7-day self-signed IP certificate; DNSSEC defaults to `auto` (`validated`/`required` refuse all agents under the SDK's resolvers). See [docs/operating.md](docs/operating.md) for operational details.
 
 ## What to try next
 

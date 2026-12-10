@@ -33,9 +33,12 @@ resource "google_service_account" "origin" {
 # The verifier attests every identity it sets on a request (x-dnsid-attestation, an HMAC under this key) and Demo Bank
 # accepts an identity only with that attestation, so identity headers a caller sends can never pass as the verifier's,
 # even while Google's load balancer forwards some requests without evaluating the authorization policy (seen for some
-# minutes after the policy is created). One key per deployment, made here, given to these two
-# services only, never an output; it stays in the private Terraform state and goes with the teardown. 64 characters
-# from A-Z, a-z and 0-9 (about 380 bits).
+# minutes after the policy is created). One key per deployment is generated here (64 characters from A-Z, a-z and 0-9,
+# about 380 bits), kept out of Terraform outputs, and passed to both Cloud Run services as a plaintext environment
+# variable (`DNSID_ATTESTATION_KEY`). Because Cloud Run exposes service env vars to any project principal with
+# `run.services.get` (such as `roles/run.viewer`) and the value also lives in Terraform state, production deployments
+# should store this key in Secret Manager and mount it via `secret_key_ref` granted only to the two runtime service
+# accounts.
 resource "random_password" "attestation_key" {
   length  = 64
   special = false

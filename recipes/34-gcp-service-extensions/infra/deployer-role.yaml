@@ -4,11 +4,12 @@
 #   gcloud iam roles create dnsidGseDeployer --project=<project> --file=infra/deployer-role.yaml
 #   gcloud projects add-iam-policy-binding <project> --member=user:<you> --role=projects/<project>/roles/dnsidGseDeployer
 #
-# UNTESTED: no deployment has used this role yet, as far as the records show: the deployments through 2026-11-18 ran
-# with the project's Owner role, and the roles of the deployer account used on 2026-11-19 were not recorded. It is
-# derived from what the two Terraform stages create and what the scripts read, list and cancel. If a step is refused,
-# the error names the missing permission: add it, and report it so this file can be corrected. Enabling the APIs
-# (serviceusage.services.enable) can be left out when someone else enables them once (README.md, Permissions).
+# UNTESTED: no deployment has used this role yet, as far as the records show: on earlier pre-cookbook revisions, the
+# deployments through 2026-11-18 ran with the project's Owner role, and the deployer service account runs on 2026-11-19
+# and 2026-11-22 did not record their exact IAM roles. It is derived from what the two Terraform stages create and what
+# the scripts read, list and cancel. If a step is refused, the error names the missing permission: add it, and report
+# it so this file can be corrected. Enabling the APIs (serviceusage.services.enable) can be left out when someone else
+# enables them once (docs/operating.md, The deployer's permissions).
 #
 # Narrowed: what acts inside the build bucket (its objects and its IAM policy, its deletion) is in
 # infra/deployer-storage-role.yaml, granted only on buckets named dnsid-gse-* (an IAM condition; Cloud Storage's resource

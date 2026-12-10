@@ -28,9 +28,9 @@ DNSid is a thin layer easily composable with existing standards. Recipes name th
 | **SPIFFE / SPIRE** | Trust-domain federation bootstrap | 16 |
 | **Sigstore / cosign** | Artifact signing chain | 19 |
 | **DKIM (RFC 6376)** | Per-agent provenance for AI-generated email; prior art for DNS-anchored signing | 27 |
-| **Envoy / Istio / Linkerd** | Service mesh sidecar WASM filter for ingress-edge identity | 26 |
+| **Envoy / Istio / Linkerd** | Service mesh sidecar WASM filter and `ext_proc` callouts for ingress-edge identity | 26, 34 |
 | **MCP (Anthropic)** | Tool / context protocol | 7, 7b, 8 |
-| **gRPC** | `CallCredentials` / `ChannelCredentials` extension point | 13 |
+| **gRPC** | `CallCredentials` / `ChannelCredentials` extension point and `ext_proc` callout service | 13, 34 |
 | **A2A (Google)** | Agent interaction protocol | 12 |
 | **LangGraph** | Agent framework — verified callers, signed and verified outgoing calls, caller-scoped tools | 31 |
 | **Cloud OIDC federation** | GitHub Actions OIDC, AWS IAM Roles Anywhere, GCP Workload Identity Federation, Azure Federated Credentials | 15, 19 |

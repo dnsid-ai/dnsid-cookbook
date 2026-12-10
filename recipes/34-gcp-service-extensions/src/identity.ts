@@ -64,7 +64,7 @@ import {
 
 // ---------- governance policy ----------
 
-/** The quick start's `DNSID_TRUSTED_GOVERNANCE` default (quickstart.json), set by scripts/deploy.sh: the sandbox governance. */
+/** The quick start's `DNSID_TRUSTED_GOVERNANCE` default, set by scripts/deploy.sh: the sandbox governance. */
 export const DEFAULT_TRUSTED_GOVERNANCE = 'dnsid-sandbox.io';
 
 export interface GovernanceEntry {

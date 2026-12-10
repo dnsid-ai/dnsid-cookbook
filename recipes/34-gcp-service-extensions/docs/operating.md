@@ -4,14 +4,15 @@ How to choose whom the deployment trusts, tighten its checks, preview and change
 valid, and what it is billed for. The quick start (README.md) needs none of this; a deployment you keep for more than a
 trial does.
 
-**Mostly locally tested.** On a live deployment, once (2026-11-19): the preview of a new deployment and of
+**Mostly locally tested.** On an earlier pre-cookbook revision of this integration, on a live deployment once (2026-11-19): the preview of a new deployment and of
 an update, the refusal without `--update`, one update with `--settings` (a key pin for `dnsid-sandbox.io`, after the
 live tests had run: one resource changed, the verifier's service, as the preview said; the agent was still allowed and
 an unsigned request still refused), and the teardown preview. Not on a deployment: any other setting (and
 `--settings` keeping what a file leaves out), an update of the trusted list, rolling back, and the deployer roles.
-The live run of 2026-11-18 deployed with the default settings, and the verifier's refusal to start without a trust
-setting is the one addition it exercised (the deploy script set the trust). The rest were tested offline against
-simulated cloud/Terraform commands and in the verifier's own unit tests.
+The earlier live run of 2026-11-18 deployed with the default settings, and the verifier's refusal to start without a trust
+setting is the one addition it exercised (the deploy script set the trust). None of these live Google Cloud runs have been
+repeated on this cookbook revision. The rest are tested offline against simulated cloud/Terraform commands and in the
+verifier's own unit tests under `tests/unit/`.
 
 ## Choosing whom to trust
 
@@ -176,8 +177,9 @@ your region before leaving a deployment up.
 ## The deployer's permissions
 
 `infra/deployer-role.yaml` is a starting point for a least-privilege custom role, instead of the project's Owner role.
-**It is untested: no deployment has used it yet**, as far as the records show: they don't record the roles any live run
-held, and those of 2026-11-19 and 2026-11-22 ran as a deployer service account. Create
+**It is untested: no deployment has used it yet**, as far as the records show: on earlier pre-cookbook revisions, the
+deployments through 2026-11-18 ran with the project's Owner role, and the deployer service account runs on 2026-11-19
+and 2026-11-22 did not record their exact IAM roles. Create
 it and grant it to the deployer:
 
 ```sh

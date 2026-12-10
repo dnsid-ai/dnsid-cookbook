@@ -564,7 +564,7 @@ function gcloudDescribe(project: string): (args: string[]) => Described {
  * ones this version ships (SAMPLE_API_SHA256, over their names and contents). An adapted copy is not the sample.
  */
 export const SAMPLE_API_FILES = ['demo-bank/Dockerfile', 'demo-bank/.dockerignore', 'demo-bank/package.json', 'demo-bank/server.ts'];
-export const SAMPLE_API_SHA256 = 'a1aebf8f6e278feca83179add2b730280981f7460e3a9166157a6ceb55c7f604';
+export const SAMPLE_API_SHA256 = '43bdcce4a5631d0cacfa477ce7ea6fbdadeb8164d63808df189f2af87f692244';
 export function sampleApiDigest(root: string): string {
   const hash = createHash('sha256');
   for (const file of SAMPLE_API_FILES) {

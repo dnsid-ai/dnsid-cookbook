@@ -8,7 +8,7 @@ bootstrap: node_modules/.package-lock.json
 run: bootstrap
 	$(NODE) local/recipe.ts run
 
-verify: run
+verify: test run
 	$(NODE) local/recipe.ts verify
 
 test: node_modules/.package-lock.json
