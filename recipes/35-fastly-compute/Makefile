@@ -1,10 +1,9 @@
 .PHONY: bootstrap run verify test clean
 
 bootstrap:
-	npm ci --no-audit --no-fund
+	bash -euo pipefail -c '. scripts/lib/install.sh && install_dependencies'
 
-test:
-	npm ci --no-audit --no-fund
+test: bootstrap
 	npm test
 
 verify: test

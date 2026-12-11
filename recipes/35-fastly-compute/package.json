@@ -11,7 +11,7 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node --test \"tests/unit/*.test.mjs\""
+    "test": "bash -euo pipefail -c '. scripts/lib/install.sh && install_dependencies' && node --test \"tests/unit/*.test.mjs\""
   },
   "dependencies": {
     "@dnsid-ai/http-signatures": "0.37.0",

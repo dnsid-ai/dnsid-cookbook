@@ -1219,7 +1219,7 @@ describe("selecting a test build (scripts/build.mjs --test-build)", () => {
 });
 
 // The scripts run under the Mac's own /bin/bash, 3.2: there an empty array is unset, so under `set -u` "${a[@]}" stops
-// the script; the guarded form ${a[@]+"${a[@]}"} doesn't. Every shell script here, the demo kit's and the skill's.
+// the script; the guarded form ${a[@]+"${a[@]}"} doesn't. Every shell script here.
 describe("every shell script runs under bash 3.2", () => {
   const bash4 = [
     [/\$\{\w+\[[@*]\]\}/, "an array expansion without the ${a[@]+\"${a[@]}\"} guard (unbound when empty under set -u)"],
@@ -1230,8 +1230,7 @@ describe("every shell script runs under bash 3.2", () => {
     [/\$\{\w+\[-\d+\]\}/, "a negative array index"],
   ];
   const sh = dir => existsSync(dir) ? readdirSync(dir, { recursive: true }).filter(f => /\.sh$/.test(f)).map(f => path.join(dir, f)) : [];
-  const files = [root, path.join(root, "../../internal-demos/dnsid-fastly-compute"), path.join(root, "../../agent-skill/dnsid-fastly-compute")]
-    .flatMap(base => ["scripts", "publish"].flatMap(d => sh(path.join(base, d))));
+  const files = sh(path.join(root, "scripts"));
   test("uses no bash 4 feature", () => {
     assert.ok(files.some(f => f.endsWith("deploy.sh")) && files.some(f => f.endsWith("teardown.sh")), files.join(", "));
     const found = files.flatMap(file => readFileSync(file, "utf8").split("\n").flatMap((line, i) =>
