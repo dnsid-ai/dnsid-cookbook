@@ -14,9 +14,12 @@ DNSid is a thin layer easily composable with existing standards. Recipes name th
 
 | Standard | Role in DNSid | Recipes |
 |---|---|---|
-| **RFC 9421** — HTTP Message Signatures | Wire format for signed HTTP requests | 6, 6b, 9, 10, 12, 31, 32 |
+| **RFC 9421** — HTTP Message Signatures | Wire format for signed HTTP requests | 6, 6b, 9, 10, 12, 31, 32, 35 |
 | **RFC 7515** — JWS | Signature envelope | 1 |
-| **RFC 7517** — JWK / JWKS | Public key publication at `/.well-known/jwks.json`; OIDC verification keys | 1, 4, 6b, 29, 32 |
+| **RFC 7517** — JWK / JWKS | Public key publication at `/.well-known/jwks.json`; OIDC verification keys | 1, 4, 6b, 29, 32, 35 |
+| **RFC 7638** — JWK Thumbprints | Canonical SHA-256 key thumbprints for entity-key pinning | 35 |
+| **C2SP tlog** — Transparency Logs | Signed checkpoints and witness cosignatures for verifiable lifecycle state | 35 |
+| **DNS over HTTPS (DoH)** — RFC 8484 | HTTPS-based DNS TXT and A/AAAA resolution from edge runtimes | 35 |
 | **RFC 9530** — Digest Fields | Signed request-body integrity | 6b, 32 |
 | **RFC 8037** — Ed25519 in JOSE | Algorithm binding | 1 |
 | **RFC 8615** — Well-known URIs | JWKS hosting path | 1 |
@@ -34,7 +37,7 @@ DNSid is a thin layer easily composable with existing standards. Recipes name th
 | **A2A (Google)** | Agent interaction protocol | 12 |
 | **LangGraph** | Agent framework — verified callers, signed and verified outgoing calls, caller-scoped tools | 31 |
 | **Cloud OIDC federation** | GitHub Actions OIDC, AWS IAM Roles Anywhere, GCP Workload Identity Federation, Azure Federated Credentials | 15, 19 |
-| **Edge runtimes** | Cloudflare Workers, Lambda@Edge, CloudFront Functions, Fastly Compute, Akamai EdgeWorkers, Vercel Edge, Netlify Edge | 10, 10a–10g, 32 |
+| **Edge runtimes** | Cloudflare Workers, Lambda@Edge, CloudFront Functions, Fastly Compute, Akamai EdgeWorkers, Vercel Edge, Netlify Edge | 10, 10a–10g, 32, 35 |
 | **Cloudflare Web Bot Auth** | Verified bot/agent traffic; DNSid as additional issuer | 24 |
 | **Agent discovery manifests** | A2A `/.well-known/agent.json`, OpenAI `/.well-known/ai-plugin.json`, MCP descriptors | 23 |
 | **C2PA** | Content provenance signing — DNSid-anchored issuer (experimental) | 25 |
@@ -103,7 +106,7 @@ Node.js runtime at Regional Edge. Full `fetch` to JWKS endpoints. Verify in `vie
 Restricted JS runtime — **no network, no full crypto**. Cannot fetch JWKS at runtime. Pattern: pre-stage JWKS + revocation set in CloudFront KeyValueStore via a control-plane sync job; CF Function reads KV and verifies signatures with the staged keys. Trades revocation freshness for sub-millisecond latency.
 
 ### 10d. Fastly Compute (WASM)
-Rust / Go / JS / AssemblyScript compiled to WASM. JWKS in Edge Dictionaries or Config Store, refreshed via background sync. Per-PoP JWKS cache via `fastly::cache::core`. Native Ed25519 via `ring` (Rust) or `@noble/ed25519` (JS).
+See [Recipe 35 — DNSid verification at the Fastly edge (Compute)](recipes/35-fastly-compute/) for the deployable implementation.
 
 ### 10e. Akamai EdgeWorkers
 V8 with ~512KB code budget. EdgeKV for JWKS and revocation list. Subrequests via `httpRequest` API are counted — prefer pre-staged keys over per-request fetch. Verify in `onClientRequest`.
@@ -116,6 +119,9 @@ Deno runtime, full standard library plus Web Crypto. JWKS cache in Deno KV. Call
 
 ### 32. DNSid ingress and egress on Cloudflare Workers
 Verify incoming agent requests and sign outgoing ones with two independent Workers. Ingress verifies identity, signatures, and replay protection before forwarding identity headers to your service; optional egress signs with centrally managed agent keys. The origin owns access permissions. Runs both bundles locally with DNSid Local and a test-only HTTP origin. See [recipes/32-cloudflare-workers/](recipes/32-cloudflare-workers/). **Status:** runnable locally; deployed edge behavior remains unverified.
+
+### 35. DNSid verification at the Fastly edge (Compute)
+Verify every signed agent request at the Fastly edge, before the cache or the origin, and refuse the rest with a 403. A Fastly Compute service checks RFC 9421 signatures, resolves DNS over HTTPS into SSRF-guarded dynamic backends, enforces per-route Config Store governance allowlists, and verifies C2SP non-revocation via `@dnsid-ai/sdk` 0.37.0, forwarding allowed requests with an origin secret to Demo Bank. See [recipes/35-fastly-compute/](recipes/35-fastly-compute/). **Status:** deploy-only; offline unit tests run locally (note: measured ~410 ms CPU vs. Fastly's documented 50 ms budget).
 
 ### 27. AI-generated email provenance (DKIM + DNSid)
 DKIM proves a message left an authorized SMTP server for the sending domain — it doesn't say *which agent* on the sender side composed it. Compose with DNSid by adding a signed `X-Agent-Identity` header (or equivalent in the DKIM-signed header set) carrying the DNSid binding for the agent that produced the message. Recipients verify DKIM as today, then verify the agent identity against `_dnsid.<agent-domain>`. **Result:** receivers can distinguish "this came from the corp.com mail server" from "this was composed by `corp-billing.test`," and apply different trust / filtering / archival policy per agent. Composes with: DKIM, ARC, BIMI; replaces ad-hoc `User-Agent`-string trust for AI-sent mail.
