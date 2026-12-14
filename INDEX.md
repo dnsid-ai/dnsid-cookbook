@@ -17,6 +17,7 @@ DNSid is a thin layer easily composable with existing standards. Recipes name th
 | **RFC 9421** — HTTP Message Signatures | Wire format for signed HTTP requests | 6, 6b, 9, 10, 12, 31, 32, 34 |
 | **RFC 7515** — JWS | Signature envelope | 1 |
 | **RFC 7517** — JWK / JWKS | Public key publication at `/.well-known/jwks.json`; OIDC verification keys | 1, 4, 6b, 29, 32, 34 |
+| **C2SP tlog** — Transparency Logs | Signed checkpoints and witness cosignatures for verifiable lifecycle state | 12, 34 |
 | **RFC 9530** — Digest Fields | Signed request-body integrity | 6b, 32 |
 | **RFC 8037** — Ed25519 in JOSE | Algorithm binding | 1 |
 | **RFC 8615** — Well-known URIs | JWKS hosting path | 1 |

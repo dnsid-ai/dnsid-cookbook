@@ -1,6 +1,6 @@
 // TEST ONLY: a FIXTURE EDGE for the live tests' own tests. It is NOT Google's load balancer and proves nothing about
-// what Google does; it lets scripts/live/ run every case against something that behaves the way the plan says the
-// deployment should, and against deliberately broken variants, so each case is seen to pass and to fail.
+// what Google does; it runs each live case against the expected forwarding behavior and deliberately
+// broken variants, so each case is seen to pass and to fail.
 //
 // An HTTPS listener on 127.0.0.1 (HTTP/1.1 and HTTP/2, a certificate for 127.0.0.1 made in memory) in front of the real
 // verifier gRPC service (offline test identities on a test C2SP log) and the real Demo Bank, joined by the test

@@ -428,7 +428,7 @@ describe('the deployer roles (infra/deployer-role.yaml, infra/deployer-storage-r
     const needs: Record<string, string[]> = {
       google_project: ['resourcemanager.projects.get'],
       google_project_service: ['serviceusage.services.enable', 'serviceusage.services.get', 'serviceusage.services.list'],
-      google_compute_global_address: ['compute.globalAddresses.create', 'compute.globalAddresses.get', 'compute.globalAddresses.delete', 'compute.globalOperations.get'],
+      google_compute_global_address: ['compute.globalAddresses.create', 'compute.globalAddresses.get', 'compute.globalAddresses.setLabels', 'compute.globalAddresses.delete', 'compute.globalOperations.get'],
       google_artifact_registry_repository: ['artifactregistry.repositories.create', 'artifactregistry.repositories.get', 'artifactregistry.repositories.delete'],
       google_artifact_registry_repository_iam_member: ['artifactregistry.repositories.getIamPolicy', 'artifactregistry.repositories.setIamPolicy'],
       google_storage_bucket: ['storage.buckets.create', 'storage.buckets.get', 'storage.buckets.delete'],
@@ -440,7 +440,7 @@ describe('the deployer roles (infra/deployer-role.yaml, infra/deployer-storage-r
       google_compute_url_map: ['compute.urlMaps.create', 'compute.urlMaps.get', 'compute.urlMaps.delete', 'compute.backendServices.use'],
       google_compute_ssl_certificate: ['compute.sslCertificates.create', 'compute.sslCertificates.get', 'compute.sslCertificates.delete'],
       google_compute_target_https_proxy: ['compute.targetHttpsProxies.create', 'compute.targetHttpsProxies.get', 'compute.targetHttpsProxies.delete', 'compute.urlMaps.use'],
-      google_compute_global_forwarding_rule: ['compute.globalForwardingRules.create', 'compute.globalForwardingRules.get', 'compute.globalForwardingRules.delete', 'compute.targetHttpsProxies.use', 'compute.globalAddresses.use'],
+      google_compute_global_forwarding_rule: ['compute.globalForwardingRules.create', 'compute.globalForwardingRules.get', 'compute.globalForwardingRules.setLabels', 'compute.globalForwardingRules.delete', 'compute.targetHttpsProxies.use', 'compute.globalAddresses.use'],
       google_network_services_authz_extension: ['networkservices.authzExtensions.create', 'networkservices.authzExtensions.get', 'networkservices.authzExtensions.delete', 'networkservices.operations.get', 'compute.backendServices.use'],
       google_network_security_authz_policy: ['networksecurity.authzPolicies.create', 'networksecurity.authzPolicies.get', 'networksecurity.authzPolicies.delete', 'networksecurity.operations.get', 'networkservices.authzExtensions.use'],
     };
@@ -465,12 +465,20 @@ describe('the cookbook CI workflow (../../.github/workflows/verify-recipes.yml)'
   test('runs recipe 34 through the full make verify target with pinned actions', () => {
     const ci = parseDocument(readFileSync(workflowPath, 'utf8'), { strict: true, uniqueKeys: true });
     assert.deepEqual(ci.errors, []);
+    type Step = { name?: string; uses?: string; run?: string };
+    type Entry = { recipe: string; node?: boolean; target?: string };
     const doc = ci.toJS() as {
-      jobs: { verify: { strategy: { matrix: { include: { recipe: string; node?: boolean; target?: string }[] } }; steps: { name?: string; uses?: string }[] } };
+      jobs: {
+        'gcp-infra': { steps: Step[] };
+        verify: { strategy: { matrix: { include: Entry[] } }; steps: Step[] };
+      };
     };
     const entry = doc.jobs.verify.strategy.matrix.include.find((item) => item.recipe === '34-gcp-service-extensions');
     assert.deepEqual(entry, { recipe: '34-gcp-service-extensions', node: true });
-    for (const step of doc.jobs.verify.steps.filter((s) => s.uses !== undefined)) {
+    const infra = doc.jobs['gcp-infra'].steps;
+    assert.ok(infra.some((step) => step.uses?.startsWith('hashicorp/setup-terraform@')));
+    assert.ok(infra.some((step) => step.run === 'make -C recipes/34-gcp-service-extensions test-infra'));
+    for (const step of [...doc.jobs.verify.steps, ...infra].filter((s) => s.uses !== undefined)) {
       assert.match(step.uses as string, /@[0-9a-f]{40}$/, `${step.name ?? step.uses} is pinned by commit`);
     }
   });

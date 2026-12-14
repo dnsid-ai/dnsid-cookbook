@@ -6,7 +6,7 @@
 //
 // This is the application's answer only. Nothing here listens for gRPC, and a failure of the callout stream itself
 // (a message the gRPC layer can't deserialize, a stopped or timed-out service) is the load balancer's to answer: with
-// the extension not failing open, that is its own 500 (decision D-05), not one of these 403s.
+// the extension not failing open, that is its own 500, not one of these 403s.
 
 import { decodeProcessingRequest } from './ext-proc.ts';
 import { requireIdentityStageContext, type IdentityStageContext } from './identity.ts';

@@ -4,15 +4,28 @@ How to choose whom the deployment trusts, tighten its checks, preview and change
 valid, and what it is billed for. The quick start (README.md) needs none of this; a deployment you keep for more than a
 trial does.
 
-**Mostly locally tested.** On an earlier pre-cookbook revision of this integration, on a live deployment once (2026-11-19): the preview of a new deployment and of
+**Mostly locally tested.** The 2026-11-19 pre-cookbook run deployed from `363fd3f` with the 0.1.1 version change and used `49da75b` for subsequent steps. It covered the preview of a new deployment and of
 an update, the refusal without `--update`, one update with `--settings` (a key pin for `dnsid-sandbox.io`, after the
 live tests had run: one resource changed, the verifier's service, as the preview said; the agent was still allowed and
 an unsigned request still refused), and the teardown preview. Not on a deployment: any other setting (and
 `--settings` keeping what a file leaves out), an update of the trusted list, rolling back, and the deployer roles.
-The earlier live run of 2026-11-18 deployed with the default settings, and the verifier's refusal to start without a trust
+The earlier live run of 2026-11-18 (build `b22fb8feaa7b`) deployed with the default settings, and the verifier's refusal to start without a trust
 setting is the one addition it exercised (the deploy script set the trust). None of these live Google Cloud runs have been
 repeated on this cookbook revision. The rest are tested offline against simulated cloud/Terraform commands and in the
 verifier's own unit tests under `tests/unit/`.
+
+## Reading live case labels
+
+The `id` in [the live cases](../scripts/live/cases.ts) names the individual check. The `edge` label groups related checks in the report. Multiple cases can share a label.
+
+| Group | What it checks |
+|---|---|
+| `EDGE-01`, `EDGE-02`, `EDGE-03` | Trusted reads and account policy, missing or invalid signatures, and identity mismatch |
+| `EDGE-04`, `EDGE-05`, `EDGE-06` | Governance trust, revoked identity and evidence freshness |
+| `EDGE-08`, `EDGE-09` | Expired signatures and paths that could bypass authorization or reuse cached results |
+| `ADD-01`, `ADD-02` | Verifier outage and request fidelity across HTTP versions, paths, headers and bodies |
+| `ADD-03`, `ADD-04` | [Forwarding rule inventory](../scripts/lib/inventory.ts), forged headers and direct backend access |
+| `ADD-05`, `ADD-07`, `ADD-08` | Verification time, replay within the allowed window and method restrictions |
 
 ## Choosing whom to trust
 
@@ -175,6 +188,13 @@ No cost was measured for this recipe. While it is deployed, the project is bille
 your region before leaving a deployment up.
 
 ## The deployer's permissions
+
+The locked Google provider (8.11.0) issues a separate `setLabels` request after creating the labeled
+[global address](https://github.com/hashicorp/terraform-provider-google/blob/v8.11.0/google/services/compute/resource_compute_global_address.go#L404-L437)
+and [forwarding rule](https://github.com/hashicorp/terraform-provider-google/blob/v8.11.0/google/services/compute/resource_compute_global_forwarding_rule.go#L737-L771).
+The sample role therefore includes [`compute.globalAddresses.setLabels`](https://docs.cloud.google.com/compute/docs/reference/rest/v1/globalAddresses/setLabels)
+and [`compute.globalForwardingRules.setLabels`](https://docs.cloud.google.com/compute/docs/reference/rest/v1/globalForwardingRules/setLabels).
+The role test checks the permission list locally. Only a hosted deployment can validate the complete role.
 
 `infra/deployer-role.yaml` is a starting point for a least-privilege custom role, instead of the project's Owner role.
 **It is untested: no deployment has used it yet**, as far as the records show: on earlier pre-cookbook revisions, the

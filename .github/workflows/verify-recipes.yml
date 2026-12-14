@@ -37,6 +37,21 @@ jobs:
       - name: Scan for hardcoded identities
         run: python3 scripts/scan-hardcoded-identities.py
 
+  gcp-infra:
+    name: Google Cloud infrastructure (mock providers)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: '1.17.2'
+          terraform_wrapper: false
+      - name: Validate both stages and run mock-provider tests
+        run: make -C recipes/34-gcp-service-extensions test-infra
+
   verify:
     name: verify ${{ matrix.recipe }}
     runs-on: ubuntu-latest

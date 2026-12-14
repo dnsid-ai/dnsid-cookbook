@@ -4,7 +4,7 @@
 //   - the verifier's denial: 403 with `Cache-Control: no-store` and a body that is one of the verifier's own reason
 //     codes (src/response.ts). A HEAD denial has no body, so only status and Cache-Control are seen.
 //   - Demo Bank: its JSON (`"bank":"Demo Bank"`, `"synthetic":true`) or its own JSON errors, always no-store.
-//   - the load balancer's failure: a 5xx that is neither of those (D-05: a verifier that can't answer gives a 500).
+//   - the load balancer's failure: a 5xx that is neither of those (a verifier that can't answer gives a 500).
 // Each case states what it expects; anything else, a missing answer, missing evidence, or an exception is a FAIL with
 // what was seen. A case passes only when its own check returns `pass: true`.
 //
@@ -864,7 +864,7 @@ export const CASES: readonly LiveCase[] = [
   {
     id: 'replay-within-window',
     edge: 'ADD-07',
-    expect: 'the same signed request sent twice within 300 s is allowed both times (the documented limitation, D-06)',
+    expect: 'the same signed request sent twice within 300 s is allowed both times (the documented replay limitation)',
     modes: ['live'],
     async run(ctx) {
       const headers = await ctx.signer.sign('GET', url(ctx, ctx.out.protected_path));

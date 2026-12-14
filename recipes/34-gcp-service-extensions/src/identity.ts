@@ -495,7 +495,7 @@ function classifyKind(error: unknown, policy: GovernancePolicy): IdentityFailure
 export interface VerificationRuntime {
   readonly governance: GovernancePolicy;
   readonly backend: VerificationBackend;
-  /** Shared by every request of this process; in memory only (decision D-08). */
+  /** Shared by every request of this process; in memory only. */
   readonly checkpointStore: TrustedC2spCheckpointStore;
   /** Shared by every request of this process; in memory only. Undefined only when a test turns it off. */
   readonly sharedMaterial: SharedMaterialCache | undefined;

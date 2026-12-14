@@ -173,7 +173,7 @@ describe('verifier + origin: refused requests produce no origin request', () => 
 });
 
 describe('verifier + origin: what the origin does on its own', () => {
-  test('replay within the signature window (decision D-06, a documented limitation, not a protection): the same signed request is served twice', async (t) => {
+  test('replay within the signature window (documented limitation): the same signed request is served twice', async (t) => {
     const s = await stack(t);
     const captured = await signed(s.identity);
     assertServed(await s.send(captured), 'GET');

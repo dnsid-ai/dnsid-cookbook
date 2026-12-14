@@ -1,7 +1,7 @@
 // LOCAL MODE ONLY. The local edge: a LOCAL FORWARDING HARNESS standing where Google's Application Load Balancer stands
 // in the deployment. It is NOT Google's load balancer, NOT Envoy and NOT Service Extensions, and running it proves
-// nothing about what any of them does. It joins the real verifier and the real Demo Bank the way the plan says the load
-// balancer joins them, so the local mode exercises everything this repository's code decides:
+// nothing about what any of them does. It connects the verifier to Demo Bank through a local proxy.
+// This exercises the decisions made by the recipe code:
 //
 //   - HTTPS on 127.0.0.1 (HTTP/1.1 and HTTP/2), with a certificate made in memory for 127.0.0.1 (its private key is
 //     never written anywhere; the certificate is, so clients can pin it);

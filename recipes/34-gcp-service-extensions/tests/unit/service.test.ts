@@ -1,7 +1,7 @@
 // The callout's gRPC service over real local connections: grpc-js clients (and a bare HTTP/2 client for framing) on
 // loopback, the real service, decoder, preconditions and response layer, and the real SDK verification of offline test
 // identities on a test C2SP log (tests/support/identity-fixture.ts). This is NOT DNSid Local, the managed service or
-// Google's load balancer: what a local gRPC status shows is this service's behavior, not what Google returns (D-05).
+// Google's load balancer: what a local gRPC status shows is this service's behavior, not what Google returns when the callout fails.
 // Where real sockets can't schedule a race reliably, the service's test hooks place the event exactly.
 
 import assert from 'node:assert/strict';

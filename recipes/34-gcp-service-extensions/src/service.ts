@@ -18,8 +18,7 @@
 // What this service reports is local: a response "submitted" was handed to the HTTP/2 stream and the transport accepted
 // the write. That is not confirmation that the load balancer received it, or that a request reached an origin. A failed
 // stream (a message over the size limit, broken gRPC framing, a stopped or timed-out service) ends with a non-OK gRPC
-// status or a reset, never one of the application's responses; at the load balancer that is its own 500 (decision
-// D-05), which local tests can't show.
+// status or a reset, never one of the application's responses; at the load balancer that is its own 500, which local tests can't show.
 //
 // A submitted response that the transport does not accept in time (the peer stopped reading, so HTTP/2 flow control
 // holds the bytes), or whose write fails, is retracted: the stream's HTTP/2 stream is reset (RST_STREAM CANCEL), which
@@ -37,7 +36,7 @@ import { PROCESS_METHOD } from './ext-proc.ts';
 import type { VerificationRuntime } from './identity.ts';
 import { denialResponse, MAX_RESPONSE_BYTES, type CalloutResponse, type DenialDiagnosis, type ResponseReason, type VerifiedSummary } from './response.ts';
 
-/** Each stream's budget, under the authorization extension's 3,000 ms timeout (decision D-13). */
+/** Each stream's budget, under the authorization extension's 3,000 ms timeout. */
 export const VERIFICATION_BUDGET_MS = 2_500;
 /**
  * The largest request message accepted, in bytes. Google documents a 128 kB limit for callout response messages and
