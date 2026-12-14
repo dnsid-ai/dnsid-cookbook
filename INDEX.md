@@ -109,7 +109,7 @@ Rust / Go / JS / AssemblyScript compiled to WASM. JWKS in Edge Dictionaries or C
 V8 with ~512KB code budget. EdgeKV for JWKS and revocation list. Subrequests via `httpRequest` API are counted — prefer pre-staged keys over per-request fetch. Verify in `onClientRequest`.
 
 ### 10f. Vercel Edge Functions / Middleware
-See [Recipe 33 — DNSid in Vercel Routing Middleware](recipes/33-vercel-routing-middleware/) for the deployable implementation.
+See [Recipe 33 — DNSid in Vercel Routing Middleware](recipes/33-vercel-routing-middleware/) for the Node.js middleware implementation. Edge Runtime functions remain a separate target.
 
 ### 10g. Netlify Edge Functions (Deno)
 Deno runtime, full standard library plus Web Crypto. JWKS cache in Deno KV. Call `Context.next()` only on verify; otherwise return 401.

@@ -7,7 +7,7 @@
 # are set, a signed request let through (without them it says so: deployed, not
 # verified with a signed request). Only then is it promoted to the production
 # address and checked there again. One that fails at its own address is deleted
-# and never gets the production address. Log in first: npx --yes vercel@65.16.0 login
+# and never gets the production address. Log in first: node_modules/.bin/vercel login
 #
 # Input: DNSID_TRUSTED_GOVERNANCE, the governance IDs the
 # protected API trusts, comma-separated. Unset, this script sets the sandbox

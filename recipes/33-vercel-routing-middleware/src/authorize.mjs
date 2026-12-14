@@ -257,6 +257,7 @@ export async function createSignatureVerifier(config, deps = {}) {
     domain: config.profileDomain,
     identityResolver: identityVerifier,
     httpMessageSignatures: {
+      requiredComponents: ["@method", "@authority", "@target-uri"],
       maxAge: config.signature.maxAgeSeconds,
       clockSkew: config.signature.clockSkewSeconds
     }

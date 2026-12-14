@@ -73,8 +73,8 @@ the route; and its complete lifecycle history showed ACTIVE as of evidence no ol
   bounded by the SDK's own budget, but can't change that request's answer.
 - Only a fault the middleware can't catch (a platform failure, Vercel's own time limit) gives Vercel's `500` or
   `504`; neither reaches Demo Bank.
-- Each decision is one JSON log line (`"event":"dnsid.authorization"`). It never holds a
-  request header, a signature or a key.
+- Each decision is one JSON log line (`"event":"dnsid.authorization"`). It can include the request host and
+  Vercel’s `x-vercel-id` for correlation. It omits signature values and key material.
 
 ## Headers Demo Bank receives
 

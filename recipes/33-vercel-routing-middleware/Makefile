@@ -12,5 +12,7 @@ verify: test
 run:
 	bash scripts/deploy.sh
 
+# This deploy-only recipe owns no local registry. Never infer permission to
+# destroy a hosted service from a routine workspace cleanup.
 clean:
-	@if [ -f .deploy/deployment.json ]; then bash scripts/teardown.sh; else true; fi
+	@echo "No local registry to clean. Vercel resources are unchanged. Preview removal with scripts/teardown.sh --dry-run."

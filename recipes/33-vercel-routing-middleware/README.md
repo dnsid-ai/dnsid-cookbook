@@ -30,7 +30,7 @@ Vercel's built-in bot controls identify known bot operators from a platform dire
 ## Prerequisites
 
 - Node.js 24.x (`>= 24.22.1`), npm, `make`, bash, `curl`, and OpenSSL (for local unit tests).
-- A Vercel account (Vercel's Hobby plan is personal/non-commercial only; use an eligible paid plan for commercial use). The Vercel CLI (`65.16.0`) is pinned in `package.json` and invoked via `npx`.
+- A Vercel account (Vercel's Hobby plan is personal/non-commercial only; use an eligible paid plan for commercial use). The deployment driver uses the Vercel CLI pinned in `package.json`.
 - A clone of this cookbook.
 - For an allowed live request: a DNSid agent and its private key file (for example, issued under the Partner Preview sandbox governance `dnsid-sandbox.io`). Deploying and testing unsigned/malformed refusals requires no agent.
 
@@ -96,7 +96,8 @@ Any refusal returns `403 Forbidden` with `Cache-Control: no-store`, `X-DNSid-Dec
 Log in to Vercel once (the active team is where the project will be created):
 
 ```bash
-npx --yes vercel@65.16.0 login
+npm ci --no-audit --no-fund
+./node_modules/.bin/vercel login
 ```
 
 Deploy a new project (set `DNSID_TRUSTED_GOVERNANCE` to your organization's governance IDs; if unset, `deploy.sh` defaults to `dnsid-sandbox.io` and prints a notice):
@@ -118,6 +119,9 @@ To tear down the project and preserve decision logs in `.deploy/`:
 ```bash
 scripts/teardown.sh
 ```
+
+`make clean` leaves Vercel resources and deployment state intact. Preview removal with
+`scripts/teardown.sh --dry-run`. Use the same state directory for preview and teardown.
 
 ## Verify
 
@@ -146,13 +150,17 @@ DNSID_AGENT_ID=<agent-domain> DNSID_AGENT_KEY_FILE=<key-file> OTHER_AGENT_ID=<se
 
 ### Status and security limitations
 
-- **Earlier live Vercel runs (not yet re-run on this cookbook revision):** On an earlier pre-cookbook revision of this integration, the project was deployed from nothing, verified across 23 live security cases, tested for allow-then-revoke-then-refuse without redeploy (2026-11-22), and verified live for staged first deploy, `--update` adding/removing settings, rejected candidate cleanup, and automatic production rollback (2026-11-30). Those live Vercel runs have not been repeated on this revision.
+- **Earlier live Vercel runs (not yet re-run on this cookbook revision):** On pre-cookbook builds (including `deec2a6026b8` for the November 30 staged run), the project was deployed from nothing, verified across 23 live security cases, tested for allow-then-revoke-then-refuse without redeploy (2026-11-22), and verified live for staged first deploy, `--update` adding/removing settings, rejected candidate cleanup, and automatic production rollback (2026-11-30). Those live Vercel runs have not been repeated on this revision.
 - **Not yet tested live:** Log-only revocation with a stale ACTIVE registry status against hosted DNSid; failed promotion and rollback-check-failure paths (covered offline by the stand-in CLI tests in `tests/unit/deploy-driver.test.mjs` and `tests/unit/ownership.test.mjs`).
 - **Known limitations:** No shared replay nonce store (replays within the 300 s signature window are accepted); C2SP checkpoints are cached in memory per instance (production needs durable storage); DNSSEC mode defaults to `auto` because bundled resolvers report `UNKNOWN`; GET/HEAD without request bodies only; Next.js apps and external origins behind rewrites are outside this recipe's scope. See [docs/security-model.md](docs/security-model.md) for the complete verification order and limitations.
 
 ## What to try next
 
-- Revoke a disposable agent and run `MODE=revoked scripts/test-live.sh` to watch the middleware deny it with `403 NOT_ACTIVE` without redeploying.
+- To check revocation, first confirm `MODE=allow` succeeds with a disposable agent. After its owner revokes it, repeat the request using that same agent and key. Expect `403 NOT_ACTIVE` without a redeploy.
+
+  ```bash
+  DNSID_AGENT_ID="$DISPOSABLE_AGENT_ID" DNSID_AGENT_KEY_FILE="$DISPOSABLE_KEY_FILE" MODE=revoked scripts/test-live.sh
+  ```
 - [Recipe 32](../32-cloudflare-workers/) — DNSid ingress and egress on Cloudflare Workers.
 - [Recipe 6b](../06b-go-http-stripe/) — server-side RFC 9421 verification without an edge layer.
 

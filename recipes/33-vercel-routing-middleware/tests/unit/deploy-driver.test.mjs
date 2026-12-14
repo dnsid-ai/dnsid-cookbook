@@ -202,7 +202,7 @@ test("ADD-10: a deploy interrupted after the create, before its id was recorded,
     fs.writeFileSync(other.state, record);
     const left = other.run("down");
     assert.equal(left.status, 1);
-    assert.match(left.stderr, /\(prj_other\) .*marker .*\(missing or changed\): .* left alone and .*deployment\.json is kept\. If it is yours, delete it by hand \(npx --yes vercel@65\.16\.0 project rm dnsid-vercel-0123456789abcdef --confirm-name/);
+    assert.match(left.stderr, /\(prj_other\) .*marker .*\(missing or changed\): .* left alone and .*deployment\.json is kept\. If it is yours, delete it by hand \(node_modules\/\.bin\/vercel project rm dnsid-vercel-0123456789abcdef --confirm-name/);
     assert.deepEqual([other.projects(), fs.readFileSync(other.state, "utf8")], [["prj_other"], record]);
   }
 });
@@ -268,7 +268,7 @@ test("a misspelled setting is refused, naming the setting it was meant to be; ch
   assert.match(misspelled.stderr, /DNSID_SIGNATURE_MAX_AGE is not a setting \(did you mean DNSID_SIGNATURE_MAX_AGE_SECONDS\?\)/);
 
   // The scripts' own variables are known and never deployed.
-  const check = d.run("check", { DNSID_SIGNATURE_MAX_AGE_SECONDS: "60", DNSID_AGENT_ID: "agent.dnsid-sandbox.io", DNSID_REVOKED_AGENT_ID: "x.dnsid-sandbox.io", DNSID_REVOKED_AGENT_KEY_FILE: "k.json" });
+  const check = d.run("check", { DNSID_SIGNATURE_MAX_AGE_SECONDS: "60", DNSID_AGENT_ID: "agent.dnsid-sandbox.io", DNSID_AGENT_KEY_FILE: "k.json" });
   assert.equal(check.status, 0, check.stderr);
   assert.deepEqual(check.stdout.trim().split("\n").slice(1, 6).map(line => line.replace("[vercel]   ", "")), [
     "DNSID_TRUSTED_GOVERNANCE=dnsid-sandbox.io (set)", "DNSID_ENTITY_KEY_PINS=none (default)",

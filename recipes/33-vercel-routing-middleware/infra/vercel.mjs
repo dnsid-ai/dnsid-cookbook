@@ -159,8 +159,8 @@ function team() {
   const { code, out } = vercel(["whoami", "--json"]);
   let who;
   try { who = JSON.parse(out); } catch { who = undefined; }
-  if (code !== 0 || !who || who.loggedIn === false) fail("Not logged in to Vercel. Run: npx --yes vercel@65.16.0 login");
-  if (!who.team?.id) fail("The Vercel login has no active team. Choose one with: npx --yes vercel@65.16.0 switch");
+  if (code !== 0 || !who || who.loggedIn === false) fail("Not logged in to Vercel. Run: node_modules/.bin/vercel login");
+  if (!who.team?.id) fail("The Vercel login has no active team. Choose one with: node_modules/.bin/vercel switch");
   return who.team;
 }
 
@@ -306,7 +306,7 @@ async function update(args) {
   const state = readState();
   const env = updatedSettings(state, args.filter(arg => arg !== "--dry-run" && arg !== "--without-signed-check"));
   const { id: scope } = team();
-  if (scope !== state.team_id) fail(`The Vercel login's active team isn't the one ${state.name} was created in: switch to it (npx --yes vercel@65.16.0 switch), then run this again.`);
+  if (scope !== state.team_id) fail(`The Vercel login's active team isn't the one ${state.name} was created in: switch to it (node_modules/.bin/vercel switch), then run this again.`);
   const stale = [...new Set([...(state.replaced_deployments ?? []), state.pending_deployment, state.deployment_id].filter(Boolean))];
   proveOwnership(state, stale);
   if (dry) {
@@ -590,7 +590,7 @@ async function down(args) {
     const found = lookupOutcome(api(`/v9/projects/${state.name}`, state.team_id), state.started_at, state.owner_marker);
     if (found.kind === "unknown") fail(`Couldn't look up ${state.name}; nothing was deleted. Try again.`);
     // Not deleted, and the record kept: it is the only trace of a project that may still be ours.
-    if (found.kind === "not-ours") fail(`${state.name} (${found.id}) existed before this deploy started, or doesn't carry the marker it set as its Development Command (missing or changed): it isn't proven ours, so it is left alone and ${STATE} is kept. If it is yours, delete it by hand (npx --yes vercel@65.16.0 project rm ${state.name} --confirm-name ${state.name}, or its Settings page), then delete ${STATE}; if not, delete only ${STATE}.`);
+    if (found.kind === "not-ours") fail(`${state.name} (${found.id}) existed before this deploy started, or doesn't carry the marker it set as its Development Command (missing or changed): it isn't proven ours, so it is left alone and ${STATE} is kept. If it is yours, delete it by hand (node_modules/.bin/vercel project rm ${state.name} --confirm-name ${state.name}, or its Settings page), then delete ${STATE}; if not, delete only ${STATE}.`);
     id = found.kind === "ours" ? found.id : undefined;
   }
   // The deployment details are removed with the project only when they are that project's (deploy.json is not read

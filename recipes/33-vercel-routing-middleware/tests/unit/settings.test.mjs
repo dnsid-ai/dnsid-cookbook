@@ -51,6 +51,18 @@ async function signed(options = {}) {
   return new Request(result.url, { headers: result.headers });
 }
 
+test("the deployed verifier requires every signed request component before resolving the agent", async () => {
+  const required = ["@method", "@authority", "@target-uri"];
+  for (const omitted of required) {
+    const dns = stubResolver();
+    const components = required.filter(name => name !== omitted);
+    const result = await deployed({}, dns)(await signed({ components }));
+    assert.equal(result.status, 403, omitted);
+    assert.equal(result.decision.code, "SIGNATURE_INVALID", omitted);
+    assert.deepEqual(dns.queries, [], omitted);
+  }
+});
+
 test("EDGE-08 (SDK): DNSID_SIGNATURE_MAX_AGE_SECONDS=60 refuses a signature 120 s old that the default window lets through", async () => {
   const created = Math.floor(Date.now() / 1000) - 120;
 

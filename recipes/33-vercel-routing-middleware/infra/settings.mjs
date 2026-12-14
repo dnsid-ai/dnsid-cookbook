@@ -8,8 +8,7 @@ import { ConfigError, ENV_SETTINGS, configFromEnv, validateConfig } from "../src
 
 // Other DNSID_ variables used by the deploy, signing, and live-test scripts: never deployed to Vercel.
 export const SCRIPT_VARIABLES = Object.freeze([
-  "DNSID_AGENT_ID", "DNSID_AGENT_KEY_FILE",
-  "DNSID_REVOKED_AGENT_ID", "DNSID_REVOKED_AGENT_KEY_FILE"
+  "DNSID_AGENT_ID", "DNSID_AGENT_KEY_FILE"
 ]);
 
 /** Edit distance, for naming the setting a misspelled variable was meant to be. */
