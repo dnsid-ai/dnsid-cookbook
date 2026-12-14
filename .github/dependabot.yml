@@ -5,6 +5,16 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+  - package-ecosystem: npm
+    directory: /recipes/33-vercel-routing-middleware
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      # Review overrides and the SDK assurance tests together on each bump.
+      dnsid-sdk:
+        patterns:
+          - "@dnsid-ai/*"
   - package-ecosystem: gomod
     directory: /examples/plumbing-store
     schedule:

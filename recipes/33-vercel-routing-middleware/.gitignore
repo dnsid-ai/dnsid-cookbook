@@ -1,0 +1,31 @@
+node_modules/
+.deploy/
+.vercel/
+
+# Deployment outputs
+deploy.json
+*.log
+
+# Environment files
+.env
+.env.*
+
+# Keys, certificates and credentials: never commit
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+*.jwk
+*-private-key.json
+*private-key*.json
+*private*.json
+*agent-key*/
+**/.dnsid*/
+credentials
+credentials.*
+
+# Editor and OS
+.DS_Store
+.idea/
+.vscode/
