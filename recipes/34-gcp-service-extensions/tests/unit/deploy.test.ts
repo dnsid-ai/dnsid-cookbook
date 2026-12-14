@@ -146,6 +146,8 @@ async function world(t: TestContext, extra: Record<string, string> = {}): Promis
     HOME: home,
     TMPDIR: tmpdir(),
     FAKE_CLI_STATE: cli.dir,
+    // Reuse the compiled TypeScript across the hundreds of readiness probes in this fixture.
+    NODE_COMPILE_CACHE: join(home, 'node-cache'),
     GOOGLE_CLOUD_PROJECT: 'sandbox-project-1',
     STATE_DIR: stateDir,
     DEPLOY_OUT: join(home, 'out', 'deploy.json'),
@@ -176,7 +178,9 @@ function run(script: string, env: Record<string, string>, options: { cwd?: strin
         }
       }, 20);
     }
-    const guard = setTimeout(() => child.kill('SIGKILL'), 60_000);
+    // One simulated deployment can run 360 rounds of 8 real TLS probes in separate Node
+    // processes. Bound the harness independently of the deployment's simulated 1800 s deadline.
+    const guard = setTimeout(() => child.kill('SIGKILL'), script === DEPLOY ? 180_000 : 60_000);
     child.on('close', (code, signal) => {
       clearTimeout(guard);
       if (timer) clearInterval(timer);

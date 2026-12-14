@@ -1,4 +1,4 @@
-.PHONY: bootstrap run verify test clean
+.PHONY: bootstrap run verify test test-infra clean
 
 NODE ?= node
 
@@ -14,6 +14,9 @@ verify: test run
 test: node_modules/.package-lock.json
 	npm run typecheck
 	npm run test:unit
+
+test-infra:
+	bash scripts/test-infra.sh
 
 clean:
 	@if [ -f node_modules/.package-lock.json ]; then $(NODE) local/recipe.ts clean; else true; fi

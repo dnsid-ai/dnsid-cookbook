@@ -77,7 +77,7 @@ The `@dnsid-ai/*` SDK packages are pinned to `0.37.0` in `package.json` and `pac
 
 ## Step 3 — Attest verified identity to Demo Bank
 
-On allow, [`src/attestation.ts`](src/attestation.ts) signs the verified identity headers into `x-dnsid-attestation`. [`demo-bank/server.ts`](demo-bank/server.ts) rejects any request missing a valid, fresh attestation—closing the window observed during Google Cloud policy rollout where requests can reach the backend before the extension applies—and enforces per-account authorization (`NOT_ENTITLED`).
+On allow, [`src/attestation.ts`](src/attestation.ts) signs the verified identity headers into `x-dnsid-attestation`. [`demo-bank/server.ts`](demo-bank/server.ts) rejects any request missing a valid, fresh attestation—closing the window observed during Google Cloud policy rollout where requests can reach the backend before the extension applies—and enforces per-account authorization (`403 account_not_permitted`).
 
 ## Run it
 
@@ -112,6 +112,10 @@ make clean
 
 ## Verify
 
+Run `make test-infra` with Terraform 1.17.2 or later (below 2.0) to check both stages in temporary copies.
+It installs the locked providers, validates the configuration and runs mock-provider tests. It requires
+provider downloads or a populated cache. It uses no Google Cloud credentials and creates no cloud resources.
+
 ### Offline unit tests and typecheck (no cloud account or Docker required)
 
 ```bash
@@ -134,7 +138,7 @@ DEPLOY_OUT=~/.local/state/dnsid-gcp-service-extensions/<project>/deploy-out.json
 
 ### Status and security limitations
 
-- **Earlier live Google Cloud runs (not yet re-run on this cookbook revision):** On an earlier pre-cookbook revision of this integration, the project deployed from nothing (682 s), passed all 30 live cases plus allow-revoke-refuse on a fresh disposable agent without redeploy, and tore down cleanly (216 s) on 2026-11-22; DNSid Local `make verify` also passed all 9 checks against a running DNSid Local on 2026-11-19. Those live Google Cloud runs have not been repeated on this revision; CI runs `make verify` end to end against an isolated DNSid Local instance on every PR.
+- **Earlier live Google Cloud runs (not yet re-run on this cookbook revision):** On pre-cookbook build `925c54fe31c3` (0.1.3), the project deployed from nothing (682 s), passed all 30 live cases plus allow-revoke-refuse on a fresh disposable agent without redeploy, and tore down cleanly (216 s) on 2026-11-22; DNSid Local `make verify` also passed all 9 checks against a running DNSid Local on 2026-11-19. Those live Google Cloud runs have not been repeated on this revision; CI runs `make verify` end to end against an isolated DNSid Local instance on every PR.
 - **Not yet tested live on Google Cloud:** `--update` read-back and `--record-account` ownership checks, signed deploy readiness when an agent is passed to `deploy.sh`, signed unserved-authority refusal, Application Default Credentials login (live runs used a short-lived token), and custom deployer roles (`infra/deployer-role.yaml`).
 - **Known limitations:** The origin's `x-dnsid-attestation` check is mandatory (Google applies new authorization policies gradually, and requests were observed reaching Demo Bank before policy enforcement completed) and covers verified identity and timestamp only (not HTTP method or path); Terraform passes `DNSID_ATTESTATION_KEY` as a plaintext Cloud Run environment variable (readable by any project principal with `run.services.get`, e.g. `roles/run.viewer`, so production deployments should move it to Secret Manager mounted via `secret_key_ref`); replay within the 300 s signature window is accepted (no shared nonce store); `GET`/`HEAD` without bodies only; C2SP checkpoints live in per-instance memory; quick start uses a 7-day self-signed IP certificate; DNSSEC defaults to `auto` (`validated`/`required` refuse all agents under the SDK's resolvers). See [docs/operating.md](docs/operating.md) for operational details.
 
