@@ -1,6 +1,6 @@
 # Example workloads (go-spiffe v2). One binary; ROLE selects inventory, supplier-api or purchasing.
 # Base images are pinned by tag and registry index digest. Runs as a non-root uid set by Compose.
-FROM golang:1.27-alpine@sha256:d200d2dd76b03a99b52651fd1325aff7dcd35422c35c01bac56571b0507f3deb AS build
+FROM golang:1.27-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download && go mod verify
