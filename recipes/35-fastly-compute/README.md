@@ -15,7 +15,7 @@
 > [!IMPORTANT]
 > **Read before deploying:**
 > - **Measured CPU time exceeds Fastly's documented 50 ms limit:** Earlier live measurements on a pre-cookbook revision against a Fastly sandbox account recorded **406–417 ms of CPU per allowed verification** (`scripts/test-perf.sh`, 2026-11-19) against Fastly's documented 50 ms execution budget. Those requests succeeded on the test account (no `503` terminations observed), but behavior on an account that strictly enforces the 50 ms CPU cap is **not verified**. Run `scripts/test-perf.sh` against your own Fastly account before relying on it in production.
-> - **2026-11-24 staged updates and API activation are tested offline only (`NOT YET TESTED` live on Fastly):** The latest live Fastly run on an earlier pre-cookbook revision (2026-11-23) verified deploy from nothing, 30/30 live cases, allow-revoke-refuse without redeploy, and ownership-checked teardown. Draft-only Terraform with Fastly API activation, staged `--update`, automatic revert, and `--rollback` were added on 2026-11-24 and are verified offline only (`tests/unit/lifecycle.test.mjs`, `tests/unit/ownership.test.mjs`, `tests/unit/inventory.test.mjs`, and `tests/unit/scripts.test.mjs`).
+> - **2026-11-24 staged updates and API activation are tested offline only (`NOT YET TESTED` live on Fastly):** The last hosted run (`424a395`, 2026-11-23) used the previous activation path. It verified deploy from nothing, 30/30 live cases, allow-revoke-refuse without redeploy, and ownership-checked teardown. The current first deployment has no hosted validation. Draft-only Terraform with Fastly API activation, staged `--update`, automatic revert, and `--rollback` were added on 2026-11-24 and are verified offline only (`tests/unit/lifecycle.test.mjs`, `tests/unit/ownership.test.mjs`, `tests/unit/inventory.test.mjs`, and `tests/unit/scripts.test.mjs`).
 
 ## What you'll build
 
@@ -89,7 +89,7 @@ Deploy both Compute services and stores (if `DNSID_TRUSTED_GOVERNANCE` is unset,
 DNSID_TRUSTED_GOVERNANCE=<your-governance-id> scripts/deploy.sh
 ```
 
-Preview first with `scripts/deploy.sh --dry-run`. To update trust settings in place using staged activation and automatic rollback (requires an active agent accepted by the new policy):
+Preview first with `scripts/deploy.sh --dry-run`. To update trust settings in place using staged activation and automatic rollback (use an active readiness agent accepted by **both the current and proposed policies** so checks can also verify a rollback):
 
 ```bash
 DNSID_TRUSTED_GOVERNANCE=<updated-governance-ids> DNSID_AGENT_ID=<agent> DNSID_AGENT_KEY_FILE=<key-file> scripts/deploy.sh --update
@@ -101,6 +101,9 @@ Tear down all resources created by the deployment:
 scripts/teardown.sh
 ```
 
+`make clean` leaves Fastly resources and deployment state intact. Preview removal with
+`scripts/teardown.sh --dry-run`. Use the same state directory for preview and teardown.
+
 ## Verify
 
 ### Offline unit tests (no Fastly account required)
@@ -109,7 +112,9 @@ scripts/teardown.sh
 make test
 ```
 
-Runs the 12 unit test suites under `tests/unit/` covering Demo Bank origin protection, DoH and public-IP address filtering, recorded public C2SP evidence verification and SDK `0.37.0` audit pins, handler/policy decisions, Terraform policy/mock-provider checks, self-checks, Ed25519 shims and turn isolation, transport bounds, staged update/rollback/auto-revert lifecycle and plan guards (`lifecycle.test.mjs`), teardown ownership read-back (`ownership.test.mjs`), account inventory leftover detection (`inventory.test.mjs`), and `deploy.sh`/`teardown.sh`/`state-resources.mjs` end-to-end stand-in tests (`scripts.test.mjs`).
+Expect `ℹ fail 0` in the Node test summary. Check the skip count separately. These tests use fixtures and stand-ins. They do not start DNSid Local, run Viceroy or deploy a service.
+
+Runs the unit test suites under `tests/unit/` covering Demo Bank origin protection, DoH and public-IP address filtering, recorded public C2SP evidence verification and SDK `0.37.0` audit pins, handler/policy decisions, Terraform policy/mock-provider checks, self-checks, Ed25519 shims and turn isolation, transport bounds, staged update/rollback/auto-revert lifecycle and plan guards (`lifecycle.test.mjs`), teardown ownership read-back (`ownership.test.mjs`), account inventory leftover detection (`inventory.test.mjs`), and `deploy.sh`/`teardown.sh`/`state-resources.mjs` end-to-end stand-in tests (`scripts.test.mjs`).
 
 ### Live verification against your Fastly deployment
 
@@ -132,7 +137,7 @@ DEPLOY_OUT=~/.dnsid-fastly-compute/state/deploy.json \
 
 ### Status and security limitations
 
-- **Earlier live Fastly runs (not yet re-run on this cookbook revision):** On an earlier pre-cookbook revision of this integration (2026-11-23), the recipe verified deploy from nothing, 30/30 live security cases, allow-revoke-refuse on a fresh disposable agent without redeploy, and ownership-checked teardown. Those live Fastly runs have not been repeated on this revision.
+- **Earlier live Fastly runs (not yet re-run on this cookbook revision):** On pre-cookbook revision `424a395` (2026-11-23), the recipe verified deploy from nothing, 30/30 live security cases, allow-revoke-refuse on a fresh disposable agent without redeploy, and ownership-checked teardown. Those live Fastly runs have not been repeated on this revision.
 - **CPU budget (known limitation):** Allowed verifications measured **406–417 ms** CPU on Fastly sandbox (2026-11-19, earlier pre-cookbook revision) vs. Fastly's documented 50 ms limit (`cpu-time` fails in `scripts/test-perf.sh`); behavior under an enforced 50 ms cap is untested.
 - **Not yet tested live on Fastly:** 2026-11-24 draft-only Terraform + Fastly API activation, staged `--update`, `--rollback`, `--no-staging`, automatic revert, forced full scan, and forced CPU overrun (covered offline by `tests/unit/lifecycle.test.mjs`, `tests/unit/ownership.test.mjs`, `tests/unit/inventory.test.mjs`, and `tests/unit/scripts.test.mjs`).
 - **Other limitations:** No shared replay protection (replays within 300 s accepted); checkpoint history is rebuilt per request (relies on witness cosignature + 300 s freshness); DNSSEC mode (`auto`) and windows are fixed in code; relies on Cloudflare DoH; `GET`/`HEAD` without bodies only. See [docs/security-model.md](docs/security-model.md) for the full security model and Ed25519 shim audit.

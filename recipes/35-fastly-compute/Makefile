@@ -14,6 +14,7 @@ verify: test
 run:
 	scripts/deploy.sh
 
+# This deploy-only recipe owns no local registry. Never infer permission to
+# destroy a hosted service from a routine workspace cleanup.
 clean:
-	@state_dir="$${STATE_DIR:-$$HOME/.dnsid-fastly-compute/state}"; \
-	if [ -s "$$state_dir/terraform.tfstate" ] || [ -s "$$state_dir/suffix" ]; then scripts/teardown.sh; else true; fi
+	@echo "No local registry to clean. Fastly resources are unchanged. Preview removal with scripts/teardown.sh --dry-run."
