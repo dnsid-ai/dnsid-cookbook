@@ -630,7 +630,8 @@ describe('the executable', () => {
       assert.match(makefile, new RegExp(`^${target}:.*\\n\\t\\$\\(NODE\\) local/recipe\\.ts ${target}$`, 'm'), target);
     }
     assert.match(makefile, /^clean:.*\n\t.*\$\(NODE\) local\/recipe\.ts clean\b/m, 'clean');
-    assert.match(makefile, /^\.PHONY: bootstrap run verify test clean$/m);
+    assert.match(makefile, /^\.PHONY: bootstrap run verify test test-infra clean$/m);
+    assert.match(makefile, /^test-infra:\n\tbash scripts\/test-infra\.sh$/m);
   });
 });
 
