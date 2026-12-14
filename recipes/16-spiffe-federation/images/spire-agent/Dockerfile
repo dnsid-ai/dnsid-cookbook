@@ -4,6 +4,6 @@
 #   docker buildx imagetools inspect <image:tag>
 FROM busybox:1.37@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec AS dirs
 RUN mkdir -p /out/opt/spire/data/agent /out/run/spire/agent/public && chown -R 1000:1000 /out
-FROM ghcr.io/spiffe/spire-agent:1.15.5@sha256:3652c732b0f0d36f4dd78394230a1b1cd0ddcc29548a46c67a996b1a78c14481
+FROM ghcr.io/spiffe/spire-agent:1.16.1@sha256:9b3cc5ecf69dfb4ae942a5910614600d5ec6aff4a86e1eb71662949bf9a80c7a
 COPY --from=dirs --chown=1000:1000 /out/ /
 USER 1000:1000
