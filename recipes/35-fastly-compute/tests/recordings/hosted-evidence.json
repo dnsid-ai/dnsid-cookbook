@@ -1,0 +1,113 @@
+{
+ "note": "Public DNSid evidence recorded through the verifier's transport; replayed by the local tests at captured_at.",
+ "identity": "ewwb2gehvb26nn.ac",
+ "governance": "dnsid-sandbox.io",
+ "captured_at": "2026-11-13T02:26:57.206Z",
+ "freshness_time": "2026-11-13T02:26:33.000Z",
+ "logged_state": "ACTIVE",
+ "evidence_age_ms_at_capture": 25685,
+ "counters": {
+  "backendRequests": 9,
+  "dynamicBackends": 4,
+  "bytes": 5353,
+  "dohQueries": 5
+ },
+ "responses": {
+  "https://cloudflare-dns.com/dns-query?name=_dnsid.ewwb2gehvb26nn.ac.&type=TXT&do=1": {
+   "status": 200,
+   "headers": {
+    "content-type": "application/dns-json",
+    "content-length": "592"
+   },
+   "body": "eyJTdGF0dXMiOjAsIlRDIjpmYWxzZSwiUkQiOnRydWUsIlJBIjp0cnVlLCJBRCI6ZmFsc2UsIkNEIjpmYWxzZSwiUXVlc3Rpb24iOlt7Im5hbWUiOiJfZG5zaWQuZXd3YjJnZWh2YjI2bm4uYWMiLCJ0eXBlIjoxNn1dLCJBbnN3ZXIiOlt7Im5hbWUiOiJfZG5zaWQuZXd3YjJnZWh2YjI2bm4uYWMiLCJ0eXBlIjoxNiwiVFRMIjozMDAsImRhdGEiOiJcInY9ZG5zaWQtZHJhZnQtMDE7ZWs9aHR0cHM6Ly9kbnNpZC5kbnNpZC1zYW5kYm94LmlvLy53ZWxsLWtub3duL2Ruc2lkLWVrLmpzb247Z2k9ZG5zaWQtc2FuZGJveC5pbztrdT1odHRwczovL2V3d2IyZ2VodmIyNm5uLmFjLy53ZWxsLWtub3duL2p3a3MuanNvbjtscj1jMnNwLXRsb2c6cHVibGljOmh0dHBzOi8vbG9nLnBhcnRuZXJzLmRuc2lkLmFpI2xpdmUtODU1NDU1ZDAxNWM1N2RmN2ZmMTE5YzFiMTYzMjcxYWI7c2c9dmI5dVdDTG80X3hUUkZjcVwiIFwiUlRmNldwRVJRUVdkeDgydW9JRkQyX3BaMndkN0hQOGl4aHJRY2NZd0NCTUt5QUxyaEhua3NRMkR4N2VpVS12bm96MTRCZztzdT1odHRwczovL3BhcnRuZXJzLmRuc2lkLmFpL3YxL3N0YXR1cy9ld3diMmdlaHZiMjZubi5hY1wiIn1dfQ==",
+   "backend": "doh"
+  },
+  "https://cloudflare-dns.com/dns-query?name=dnsid.dnsid-sandbox.io.&type=A&do=1": {
+   "status": 200,
+   "headers": {
+    "content-type": "application/dns-json",
+    "content-length": "431"
+   },
+   "body": "eyJTdGF0dXMiOjAsIlRDIjpmYWxzZSwiUkQiOnRydWUsIlJBIjp0cnVlLCJBRCI6ZmFsc2UsIkNEIjpmYWxzZSwiUXVlc3Rpb24iOlt7Im5hbWUiOiJkbnNpZC5kbnNpZC1zYW5kYm94LmlvIiwidHlwZSI6MX1dLCJBbnN3ZXIiOlt7Im5hbWUiOiJkbnNpZC5kbnNpZC1zYW5kYm94LmlvIiwidHlwZSI6NSwiVFRMIjozMDAsImRhdGEiOiJlay5wYXJ0bmVycy5kbnNpZC5haS4ifSx7Im5hbWUiOiJlay5wYXJ0bmVycy5kbnNpZC5haSIsInR5cGUiOjEsIlRUTCI6NjAsImRhdGEiOiI1MC4xOS4xNi44MSJ9LHsibmFtZSI6ImVrLnBhcnRuZXJzLmRuc2lkLmFpIiwidHlwZSI6MSwiVFRMIjo2MCwiZGF0YSI6IjMuMjE4LjEzMS4yNSJ9LHsibmFtZSI6ImVrLnBhcnRuZXJzLmRuc2lkLmFpIiwidHlwZSI6MSwiVFRMIjo2MCwiZGF0YSI6IjIzLjIwLjExLjEyNiJ9XX0=",
+   "backend": "doh"
+  },
+  "https://dnsid.dnsid-sandbox.io/.well-known/dnsid-ek.json": {
+   "status": 200,
+   "headers": {
+    "content-type": "application/json",
+    "cache-control": "public, max-age=300",
+    "content-length": "168"
+   },
+   "body": "eyJrZXlzIjpbeyJrdHkiOiJPS1AiLCJjcnYiOiJFZDI1NTE5IiwieCI6InRoUlBXWkV2MkdyY1IyM3lHdlk1S0NVNklBdHhxaUc2RVI4RjQtbk1xVDQiLCJraWQiOiI2TWF6UjRNM2JLaEd0NFZya3FzYzVJaFNTQTRFZnhuSHhzeWlaY1Y2N2ZZIiwidXNlIjoic2lnIiwiYWxnIjoiRWREU0EifV19",
+   "backend": {
+    "target": "50.19.16.81:443",
+    "sniHostname": "dnsid.dnsid-sandbox.io"
+   }
+  },
+  "https://cloudflare-dns.com/dns-query?name=ewwb2gehvb26nn.ac.&type=A&do=1": {
+   "status": 200,
+   "headers": {
+    "content-type": "application/dns-json",
+    "content-length": "336"
+   },
+   "body": "eyJTdGF0dXMiOjAsIlRDIjpmYWxzZSwiUkQiOnRydWUsIlJBIjp0cnVlLCJBRCI6ZmFsc2UsIkNEIjpmYWxzZSwiUXVlc3Rpb24iOlt7Im5hbWUiOiJld3diMmdlaHZiMjZubi5hYyIsInR5cGUiOjF9XSwiQW5zd2VyIjpbeyJuYW1lIjoiZXd3YjJnZWh2YjI2bm4uYWMiLCJ0eXBlIjoxLCJUVEwiOjMwMCwiZGF0YSI6IjIzLjIwLjExLjEyNiJ9LHsibmFtZSI6ImV3d2IyZ2VodmIyNm5uLmFjIiwidHlwZSI6MSwiVFRMIjozMDAsImRhdGEiOiIzLjIxOC4xMzEuMjUifSx7Im5hbWUiOiJld3diMmdlaHZiMjZubi5hYyIsInR5cGUiOjEsIlRUTCI6MzAwLCJkYXRhIjoiNTAuMTkuMTYuODEifV19",
+   "backend": "doh"
+  },
+  "https://cloudflare-dns.com/dns-query?name=partners.dnsid.ai.&type=A&do=1": {
+   "status": 200,
+   "headers": {
+    "content-type": "application/dns-json",
+    "content-length": "408"
+   },
+   "body": "eyJTdGF0dXMiOjAsIlRDIjpmYWxzZSwiUkQiOnRydWUsIlJBIjp0cnVlLCJBRCI6ZmFsc2UsIkNEIjpmYWxzZSwiUXVlc3Rpb24iOlt7Im5hbWUiOiJwYXJ0bmVycy5kbnNpZC5haSIsInR5cGUiOjF9XSwiQW5zd2VyIjpbeyJuYW1lIjoicGFydG5lcnMuZG5zaWQuYWkiLCJ0eXBlIjoxLCJUVEwiOjYwLCJkYXRhIjoiMTguMTY0LjE3NC40NSJ9LHsibmFtZSI6InBhcnRuZXJzLmRuc2lkLmFpIiwidHlwZSI6MSwiVFRMIjo2MCwiZGF0YSI6IjE4LjE2NC4xNzQuNDcifSx7Im5hbWUiOiJwYXJ0bmVycy5kbnNpZC5haSIsInR5cGUiOjEsIlRUTCI6NjAsImRhdGEiOiIxOC4xNjQuMTc0LjEwOCJ9LHsibmFtZSI6InBhcnRuZXJzLmRuc2lkLmFpIiwidHlwZSI6MSwiVFRMIjo2MCwiZGF0YSI6IjE4LjE2NC4xNzQuNjcifV19",
+   "backend": "doh"
+  },
+  "https://ewwb2gehvb26nn.ac/.well-known/jwks.json": {
+   "status": 200,
+   "headers": {
+    "content-type": "application/json",
+    "cache-control": "public, max-age=300",
+    "content-length": "169"
+   },
+   "body": "eyJrZXlzIjpbeyJhbGciOiJFZERTQSIsImNydiI6IkVkMjU1MTkiLCJraWQiOiJPNm4zVzQ4dmJocFNoYVcydXBIU2lIdzNPSHpGcWJVWWZzeU9xRmlHZ1hnIiwia3R5IjoiT0tQIiwidXNlIjoic2lnIiwieCI6Ik4wenFpc1RCWDJxRy1PblplamhfOEdOY1Y2QzcwbW9KU0E2NGo0Y2NFU1kifV19Cg==",
+   "backend": {
+    "target": "23.20.11.126:443",
+    "sniHostname": "ewwb2gehvb26nn.ac"
+   }
+  },
+  "https://cloudflare-dns.com/dns-query?name=log.partners.dnsid.ai.&type=A&do=1": {
+   "status": 200,
+   "headers": {
+    "content-type": "application/dns-json",
+    "content-length": "418"
+   },
+   "body": "eyJTdGF0dXMiOjAsIlRDIjpmYWxzZSwiUkQiOnRydWUsIlJBIjp0cnVlLCJBRCI6ZmFsc2UsIkNEIjpmYWxzZSwiUXVlc3Rpb24iOlt7Im5hbWUiOiJsb2cucGFydG5lcnMuZG5zaWQuYWkiLCJ0eXBlIjoxfV0sIkFuc3dlciI6W3sibmFtZSI6ImxvZy5wYXJ0bmVycy5kbnNpZC5haSIsInR5cGUiOjEsIlRUTCI6NjAsImRhdGEiOiIxOC42NS4yNS44NCJ9LHsibmFtZSI6ImxvZy5wYXJ0bmVycy5kbnNpZC5haSIsInR5cGUiOjEsIlRUTCI6NjAsImRhdGEiOiIxOC42NS4yNS44In0seyJuYW1lIjoibG9nLnBhcnRuZXJzLmRuc2lkLmFpIiwidHlwZSI6MSwiVFRMIjo2MCwiZGF0YSI6IjE4LjY1LjI1LjEyIn0seyJuYW1lIjoibG9nLnBhcnRuZXJzLmRuc2lkLmFpIiwidHlwZSI6MSwiVFRMIjo2MCwiZGF0YSI6IjE4LjY1LjI1Ljk2In1dfQ==",
+   "backend": "doh"
+  },
+  "https://partners.dnsid.ai/v1/status/ewwb2gehvb26nn.ac": {
+   "status": 200,
+   "headers": {
+    "content-type": "application/json",
+    "cache-control": "public, max-age=300",
+    "content-length": "68"
+   },
+   "body": "eyJzdGF0ZSI6IkFDVElWRSIsImxhc3RUcmFuc2l0aW9uQXQiOiIyMDI2LTExLTA0VDE4OjE4OjI4LjM1ODc1NVoifQo=",
+   "backend": {
+    "target": "18.164.174.45:443",
+    "sniHostname": "partners.dnsid.ai"
+   }
+  },
+  "https://log.partners.dnsid.ai/streams/ewwb2gehvb26nn.ac?format=bundle": {
+   "status": 200,
+   "headers": {
+    "content-type": "application/json",
+    "cache-control": "public, max-age=274"
+   },
+   "body": "eyJjaGVja3BvaW50IjoiYkc5bkxuQmhjblJ1WlhKekxtUnVjMmxrTG1GcENqZzFPUW94Ulc1QlJrRklORkJuT1doYVpVTnRWbXB1WlhOSlYySXdlVGRDY0VsT2NXZzRSMUpvVEVoS1ZVb3dQUW9LNG9DVUlHeHZaeTV3WVhKMGJtVnljeTVrYm5OcFpDNWhhU0E0UWxFclEyTlRkazFhV1djdlpEVlZhalkxUW5kUlpqSlNTVzF3ZGtRM1ZsWXpOWGxTYmpaV04yeGxWemhXZFUxYVZVNXpVWEZWYm1OSmNraDBlWGROVEZGdWVHVnRZMjlSUXpSdWVWTlVkWE13YlhWblVsQkxaRkUwUFFyaWdKUWdkMmwwYm1WemN5NXdZWEowYm1WeWN5NWtibk5wWkM1aGFTOTNNU0J2VWxoeVduZEJRVUZCUW5FNWJsWmFVamhxUVdWdFdVbDVUV2h1Y0c5dlYxRnJaWGhSTmpsaU5tdHJZekp0VlhGVVJGVnBNRVJNU0hKM1FqWnhSRXhyUzJ0UVptWkNOaXQyWW5scVZtVXlZak5yVDFSVVIwZ3JZV2xDYTNGcmVWb3hVVFV5UTFFOVBRbyIsImNvbXBsZXRlX3Rocm91Z2hfc2l6ZSI6ODU5LCJjb21wbGV0ZW5lc3NfbW9kZSI6InRydXN0ZWQtaW5kZXgiLCJldmVudHMiOlt7ImVudHJ5IjoiZXlKbGF5STZleUpoYkdjaU9pSkZaRVJUUVNJc0ltTnlkaUk2SWtWa01qVTFNVGtpTENKcmFXUWlPaUkyVFdGNlVqUk5NMkpMYUVkME5GWnlhM0Z6WXpWSmFGTlRRVFJGWm5odVNIaHplV2xhWTFZMk4yWlpJaXdpYTNSNUlqb2lUMHRRSWl3aWRYTmxJam9pYzJsbklpd2llQ0k2SW5Sb1VsQlhXa1YyTWtkeVkxSXlNM2xIZGxrMVMwTlZOa2xCZEhoeGFVYzJSVkk0UmpRdGJrMXhWRFFpZlN3aVpuRmtiaUk2SW1WM2QySXlaMlZvZG1JeU5tNXVMbUZqSWl3aVoya2lPaUprYm5OcFpDMXpZVzVrWW05NExtbHZJaXdpYTJsdVpDSTZJbVJ1YzJsa0xteHBabVZqZVdOc1pTSXNJbXQxSWpwN0ltRnNaeUk2SWtWa1JGTkJJaXdpWTNKMklqb2lSV1F5TlRVeE9TSXNJbXRwWkNJNklrODJiak5YTkRoMlltaHdVMmhoVnpKMWNFaFRhVWgzTTA5SWVrWnhZbFZaWm5ONVQzRkdhVWRuV0djaUxDSnJkSGtpT2lKUFMxQWlMQ0oxYzJVaU9pSnphV2NpTENKNElqb2lUakI2Y1dselZFSllNbkZITFU5dVdtVnFhRjg0UjA1alZqWkROekJ0YjBwVFFUWTBhalJqWTBWVFdTSjlMQ0pzYjJkZmIzSnBaMmx1SWpvaWJHOW5MbkJoY25SdVpYSnpMbVJ1YzJsa0xtRnBJaXdpYkhJaU9pSmpNbk53TFhSc2IyYzZjSFZpYkdsak9taDBkSEJ6T2k4dmJHOW5MbkJoY25SdVpYSnpMbVJ1YzJsa0xtRnBJMnhwZG1VdE9EVTFORFUxWkRBeE5XTTFOMlJtTjJabU1URTVZekZpTVRZek1qY3hZV0lpTENKdFpYUm9iMlFpT2lKak1uTndMWFJzYjJjaUxDSnpaWEVpT2pBc0luTnBaM01pT25zaVlXVWlPbnNpYTJsa0lqb2lOazFoZWxJMFRUTmlTMmhIZERSV2NtdHhjMk0xU1doVFUwRTBSV1o0YmtoNGMzbHBXbU5XTmpkbVdTSXNJbk5wWnlJNklucDBNMDFDZG1WTVh6WlFTVlJzY0c4M1ExQlVTR1p2VVdacmFVODFSVmRMUkRKZlpHTktZM2xMYzFjdGRucEZOMUZwU3psNGJVdHJTbXhTY1ROc2N6aGhSMmxwYTAxZlNVcEtOM2hQVWtScVoyZFdjVUZuSW4wc0ltOXdJanA3SW10cFpDSTZJazgyYmpOWE5EaDJZbWh3VTJoaFZ6SjFjRWhUYVVoM00wOUlla1p4WWxWWlpuTjVUM0ZHYVVkbldHY2lMQ0p6YVdjaU9pSTFORzFIU1ZnNVRuVk5WMEkzY2pWVE1WUkJXRFJtWWxwa05XWnVWbGxsVmt0MFpEUmFPV3g2VDFaeVdTMU1PV2xrV2toR00wNXBNVzVyTmxWblIyeDFVMGRmYlcxRU9WQXhjemswUTNJNE4wMHlUSEZFWnlKOWZTd2ljM1J5WldGdFgybGtJam9pYkdsMlpTMDROVFUwTlRWa01ERTFZelUzWkdZM1ptWXhNVGxqTVdJeE5qTXlOekZoWWlJc0luUnpJam94Tnprek9ERTJNekEzTENKMGVYQmxJam9pU1ZOVFZVRk9RMFVpTENKMklqb3hmUSIsImluZGV4IjoyMDQsInByb29mIjoiRFhlWV80WlJkSGNHTzhzajV1Qk5DMlFheXBLS2JkWE5GTEItc2pveWlpMFZ6UGdkd0I1WE9Hdk5IRENmZENaOHpCbUVsYVpxWXQxak5zMUtlaDBPOWhVazZWeXB5aUNPVC1EeFU1X0VUTXJZaEVzRmZtZnVkVldkOGdRbzlQY0FCWU4yNWs5U2J4ZmZ1TUtjNXhwTnZTVG5lODlGQU42SkZhZ2FmVmlwV3RnS0VNakVYdW1wOEkwSjd2NS1vTWNKR0dJMHpjZkFsdXdkREFzcTY2VnAxSWZ6RDZGOUZjUXJoSHNMSWdLMVhXQjNBOHd5UFdkMDBHT2h3OW1lTnJxenlGNVh5SUYtbi1qejBWclpGWlppMUJ2allGaXl5SVFYWElwcTBXRng2TWNyVTdhU2JaVEdmejNHSkU0SUhUVlVvUUhKYWRvN2JEbzVQOHVnRERLQk5qN21nQXBGN2l3eGhYQVhXVDN4eENlXzhrd2N4emlzR244WTd3VXFYMklrUG5ZbTctZlJXcWh3MkJudHg3MUJab09HVVU3U21oTnQ2WjhlTUlxbDc5dyJ9XSwiZXhwaXJlcyI6MTc5NDUzNzA5MywiZnFkbiI6ImV3d2IyZ2VodmIyNm5uLmFjIiwibHIiOiJjMnNwLXRsb2c6cHVibGljOmh0dHBzOi8vbG9nLnBhcnRuZXJzLmRuc2lkLmFpI2xpdmUtODU1NDU1ZDAxNWM1N2RmN2ZmMTE5YzFiMTYzMjcxYWIiLCJwb2xpY3lfaGFzaCI6IlFpRmlJYTRyRnFsSW9MRnFkNTFYaGV0Y3J0R3kwMVU1LXMzMUFEajUtamciLCJzaWciOnsiYWxnIjoiRWREU0EiLCJraWQiOiJkbnNpZC1zdHJlYW0tYnVuZGxlK2IxZTBiNTk3IiwidmFsdWUiOiJUNmhCQU43eVI1clQzbzJhRzJ6MmJwZXdOSUVKQTE0MFFHdXQ5N2hlSHRRbTlmT0x4aWVhU29GNGJoQkFZU2NZM29oeVlzSnZqRmluS2xQNkRLN1pCQSJ9LCJzdGF0ZSI6eyJldmVudF9jb3VudCI6MSwibGFzdF9ldmVudF90eXBlIjoiSVNTVUFOQ0UiLCJsb2dnZWRfc3RhdGUiOiJBQ1RJVkUifSwidHlwZSI6ImRuc2lkLWMyc3Atc3RyZWFtLWJ1bmRsZSIsInYiOjF9",
+   "backend": {
+    "target": "18.65.25.84:443",
+    "sniHostname": "log.partners.dnsid.ai"
+   }
+  }
+ }
+}

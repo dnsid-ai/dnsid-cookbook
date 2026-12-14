@@ -1,0 +1,41 @@
+{
+  "name": "dnsid-fastly-compute",
+  "version": "0.1.0",
+  "description": "DNSid identity, governance and C2SP lifecycle verification for RFC 9421 signed requests at the Fastly edge (Fastly Compute).",
+  "author": "Known Systems AI, Inc.",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": "^22.23.4 || ^24.22.1"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "bash -euo pipefail -c '. scripts/lib/install.sh && install_dependencies' && node --test \"tests/unit/*.test.mjs\""
+  },
+  "dependencies": {
+    "@dnsid-ai/http-signatures": "0.37.0",
+    "@dnsid-ai/log-c2sp-tlog": "0.37.0",
+    "@dnsid-ai/protocol": "0.37.0",
+    "@dnsid-ai/sdk": "0.37.0",
+    "@fastly/js-compute": "4.2.0",
+    "@noble/curves": "2.4.0",
+    "@noble/hashes": "2.4.0",
+    "buffer": "6.0.3"
+  },
+  "overrides": {
+    "@dnsid-ai/protocol": "$@dnsid-ai/protocol",
+    "@dnsid-ai/log-c2sp-tlog": "$@dnsid-ai/log-c2sp-tlog",
+    "@dnsid-ai/http-signatures": "$@dnsid-ai/http-signatures",
+    "@dnsid-ai/jose": "0.37.0",
+    "@dnsid-ai/registry": "0.37.0",
+    "@dnsid-ai/transport": "0.37.0",
+    "@dnsid-ai/web-bot-auth": "0.37.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  },
+  "imports": {
+    "#build-profile": "./src/verifier/profile.deployed.js"
+  }
+}

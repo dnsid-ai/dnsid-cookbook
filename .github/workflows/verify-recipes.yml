@@ -66,6 +66,9 @@ jobs:
             target: test
           - recipe: 32-cloudflare-workers
             node: true
+          - recipe: 35-fastly-compute
+            node: true
+            terraform: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -83,6 +86,11 @@ jobs:
         if: matrix.node
         with:
           node-version: '24'
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        if: matrix.terraform
+        with:
+          terraform_wrapper: false
 
       # Public release binaries (same source the dnsid-ai/homebrew-tap cask uses).
       - name: Install dnsid CLI

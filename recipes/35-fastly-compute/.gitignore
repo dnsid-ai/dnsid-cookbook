@@ -1,0 +1,27 @@
+node_modules/
+bin/
+pkg/
+.build/
+*.tfstate*
+.terraform/
+.terraform.lock.hcl.bak
+
+# Deployment outputs (scripts/deploy.sh writes them under $STATE_DIR, outside the repository; never commit a copy)
+deploy.json
+*.revocation-before.json
+perf-*/
+# Live test results (LIVE_OUT=./live-out in the documented command): agent names and hostnames; never commit
+live-out/
+.env
+.env.*
+
+# Keys, certificates and credentials: never commit
+*.pem
+*.key
+*.p12
+*.pfx
+*.jwk
+*private*.json
+*agent-key*/
+credentials
+credentials.*
