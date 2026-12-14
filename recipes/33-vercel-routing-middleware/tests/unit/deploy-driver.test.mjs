@@ -248,6 +248,7 @@ test("the configuration is validated before anything is created: an invalid or m
   const check = d.run("check", { DNSID_ALLOWED_HOSTS: "api.dnsid-edge-fixture.net" });
   assert.equal(check.status, 1);
   assert.match(check.stderr, /DNSID_ALLOWED_HOSTS is not supported by scripts\/deploy\.sh/);
+  assert.match(check.stderr, /Leave DNSID_ALLOWED_HOSTS unset for staged updates/);
   assert.deepEqual(d.calls(), [], "no Vercel call on check");
 });
 

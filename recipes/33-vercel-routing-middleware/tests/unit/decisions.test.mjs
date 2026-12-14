@@ -12,7 +12,7 @@ import path from "node:path";
 
 import { createMiddleware } from "../../src/middleware.mjs";
 import { createAuthorizer } from "../../src/authorize.mjs";
-import { CAUSES, allowsBefore, decisionRecords, judgeDecisions, recordProblems, recordsFor } from "../../scripts/lib/decisions.mjs";
+import { CAUSES, decisionRecords, judgeDecisions, recordProblems, recordsFor } from "../../scripts/lib/decisions.mjs";
 import { activeIdentityProblem } from "../../scripts/lib/identity.mjs";
 
 const ID = "sfo1::iad1::abcde-1763450000000-0123456789ab";
@@ -40,15 +40,6 @@ test("a decision record the middleware logs is found again in the logs by the re
   assert.equal(recordsFor(records, [ID]).length, 2);
   assert.equal(recordsFor(records, ["sfo1::iad1::other-1"]).length, 0);
   assert.equal(recordsFor(records, [undefined]).length, 0);
-});
-
-test("the demo's readiness check: an ALLOW of the revoked agent counts only when its log entry is earlier than the revocation", () => {
-  const line = (decision, signer, timestamp) => JSON.stringify({ type: "log", data: { timestamp, message: JSON.stringify({ event: "dnsid.authorization", decision, signer }) } });
-  const logs = [line("ALLOW", "gone.dnsid-edge-fixture.net", 1763450000000), line("ALLOW", "gone.dnsid-edge-fixture.net", "2026-11-18T10:00:00.000Z"),
-    line("ALLOW", "gone.dnsid-edge-fixture.net"), line("ALLOW", "other.dnsid-edge-fixture.net", 1), line("DENY", "gone.dnsid-edge-fixture.net", 1)].join("\n");
-  assert.deepEqual(allowsBefore(logs, "gone.dnsid-edge-fixture.net", "2026-11-18T09:00:00.000Z"), { before: 1, after: 1, untimed: 1 });
-  assert.deepEqual(allowsBefore(logs, "gone.dnsid-edge-fixture.net", "2025-01-01T00:00:00.000Z"), { before: 0, after: 2, untimed: 1 });
-  assert.deepEqual(allowsBefore(logs, "gone.dnsid-edge-fixture.net", undefined), { before: 0, after: 0, untimed: 3 }, "no revocation time: nothing is judged");
 });
 
 test("a record is tied to its request by the request's own id, the last segment: a refusal's id is the record's, an allowed request's carries the function's region too", () => {
@@ -203,23 +194,33 @@ test("EDGE-03: OTHER_AGENT_ID must be ACTIVE and trusted under the deployment's 
   assert.match(await check(verifier("ACTIVE"), pinned), /entity key T{43}\) isn't trusted/);
   assert.deepEqual(options.verification, { dnssecMode: "required", trustedEntities: [{ governanceId: G, entityKeyThumbprints: [PIN] }] });
   assert.equal(await check(verifier("ACTIVE"), { ...pinned, DNSID_ENTITY_KEY_PINS: `${G}=${"T".repeat(43)}` }), undefined);
-  assert.match(await check(verifier("ACTIVE"), {}), /recorded settings don't validate \(trustedEntities: required/);
 });
 
-// A deployment record and an agent key, as the live test reads them before it checks OTHER_AGENT_ID.
+test("EDGE-03: invalid deployment settings stop the live check before creating a verifier", async () => {
+  let created = false;
+  const problem = await activeIdentityProblem("other.example", {
+    settings: {},
+    create: () => { created = true; throw new Error("unexpected verifier creation"); }
+  });
+  assert.equal(created, false);
+  assert.match(problem, /recorded settings don't validate \(trustedEntities: required/);
+});
+
+// Missing trust settings exercise the CLI refusal before DNS resolution. The
+// verifier stand-in in the identity tests covers the missing-record case without network I/O.
 function deployment() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "live-"));
   after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  fs.writeFileSync(path.join(dir, "deploy.json"), JSON.stringify({ endpoint: "https://h.invalid", trusted_governance: "dnsid-edge-fixture.net" }));
+  fs.writeFileSync(path.join(dir, "deploy.json"), JSON.stringify({ endpoint: "https://h.invalid", settings: {} }));
   fs.writeFileSync(path.join(dir, "agent.jwk"), JSON.stringify(generateKeyPairSync("ed25519").privateKey.export({ format: "jwk" })));
   return { DEPLOY_OUT: path.join(dir, "deploy.json"), DNSID_AGENT_KEY_FILE: path.join(dir, "agent.jwk") };
 }
 
-test("EDGE-03: test-live.mjs stops before any request on an unknown MODE, and for MODE=live without OTHER_AGENT_ID, with DNSID_AGENT_ID itself or with one that isn't a real identity", () => {
+test("EDGE-03: test-live.mjs stops before any request on an unknown MODE, and for MODE=live without OTHER_AGENT_ID, with DNSID_AGENT_ID itself or invalid deployment settings", () => {
   for (const [env, message] of [[{ MODE: "revokd" }, /MODE=revokd is not one of live, allow, revoked\. No request was sent/], [{ MODE: "live", OTHER_AGENT_ID: "" }, /Set OTHER_AGENT_ID/],
     [{ MODE: "live", DNSID_AGENT_ID: "a.dnsid-edge-fixture.net", OTHER_AGENT_ID: "a.dnsid-edge-fixture.net", DEPLOY_OUT: "/nonexistent" }, /it is DNSID_AGENT_ID itself/],
-    [{ MODE: "live", DNSID_AGENT_ID: "agent.dnsid-edge-fixture.net", OTHER_AGENT_ID: "no-dnsid-identity.invalid", ...deployment() },
-      /OTHER_AGENT_ID must be a second real, ACTIVE DNSid identity under the deployment's trust, with no key of the signing key's id, and no-dnsid-identity\.invalid: it is not a verified DNSid identity .*No request was sent/]]) {
+    [{ MODE: "live", DNSID_AGENT_ID: "agent.dnsid-edge-fixture.net", OTHER_AGENT_ID: "other.example", ...deployment() },
+      /OTHER_AGENT_ID must be a second real, ACTIVE DNSid identity under the deployment's trust, with no key of the signing key's id, and other\.example: the deployment's recorded settings don't validate .*No request was sent/]]) {
     const run = spawnSync(process.execPath, [path.resolve(import.meta.dirname, "../../scripts/test-live.mjs")], { encoding: "utf8", timeout: 60000, env: { ...process.env, ...env } });
     assert.equal(run.status, 2, run.stderr);
     assert.match(run.stderr, message);

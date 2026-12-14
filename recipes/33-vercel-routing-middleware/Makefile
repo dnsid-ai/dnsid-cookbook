@@ -4,8 +4,7 @@ bootstrap:
 	npm ci --no-audit --no-fund
 
 test:
-	npm ci --no-audit --no-fund
-	npm test
+	bash scripts/test-local.sh
 
 verify: test
 

@@ -37,7 +37,7 @@ export function effectiveSettings(env) {
   if (env.DNSID_ALLOWED_HOSTS?.trim()) {
     throw new ConfigError(
       "DNSID_ALLOWED_HOSTS is not supported by scripts/deploy.sh (staged promotion probes the deployment's *.vercel.app URL, which DNSID_ALLOWED_HOSTS rejects). " +
-      "Deploy without DNSID_ALLOWED_HOSTS first, then attach your custom domain and configure DNSID_ALLOWED_HOSTS in Vercel"
+      "Leave DNSID_ALLOWED_HOSTS unset for staged updates. A project-level custom-domain allowlist also excludes the candidate URL."
     );
   }
   const config = validateConfig(configFromEnv(env), { target: "vercel" });

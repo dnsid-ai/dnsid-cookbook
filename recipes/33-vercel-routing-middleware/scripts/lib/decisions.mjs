@@ -71,21 +71,6 @@ export function decisionRecords(text, { all = false } = {}) {
   return records;
 }
 
-/**
- * The ALLOW records of `signer` in `vercel logs --json` output, against `revokedAt` (when it was revoked): how many
- * came before it, how many at or after it, and how many carry no time to judge (the log entry's timestamp).
- */
-export function allowsBefore(text, signer, revokedAt) {
-  const counts = { before: 0, after: 0, untimed: 0 }, limit = new Date(revokedAt).getTime();
-  for (const line of text.split("\n")) {
-    const record = decisionRecords(line)[0];
-    if (record?.decision !== "ALLOW" || record.signer !== signer) continue;
-    const entry = JSON.parse(line), at = new Date(entry.data?.timestamp ?? entry.timestamp ?? NaN).getTime();
-    counts[!Number.isFinite(at) || !Number.isFinite(limit) ? "untimed" : at < limit ? "before" : "after"]++;
-  }
-  return counts;
-}
-
 // The request's own id is the last "::" segment of an x-vercel-id; the segments before it name the regions that
 // handled the request. The middleware logs the id as it received it (<region>::<id>) and answers a refusal with the
 // same; a request it lets through is answered by the function with that function's region added

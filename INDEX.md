@@ -17,6 +17,8 @@ DNSid is a thin layer easily composable with existing standards. Recipes name th
 | **RFC 9421** — HTTP Message Signatures | Wire format for signed HTTP requests | 6, 6b, 9, 10, 12, 31, 32, 33 |
 | **RFC 7515** — JWS | Signature envelope | 1 |
 | **RFC 7517** — JWK / JWKS | Public key publication at `/.well-known/jwks.json`; OIDC verification keys | 1, 4, 6b, 29, 32, 33 |
+| **RFC 7638** — JWK Thumbprints | Canonical SHA-256 key thumbprints for entity-key pinning | 33 |
+| **C2SP tlog** — Transparency Logs | Signed checkpoints and witness cosignatures for verifiable lifecycle state | 12, 33 |
 | **RFC 9530** — Digest Fields | Signed request-body integrity | 6b, 32 |
 | **RFC 8037** — Ed25519 in JOSE | Algorithm binding | 1 |
 | **RFC 8615** — Well-known URIs | JWKS hosting path | 1 |
@@ -34,7 +36,7 @@ DNSid is a thin layer easily composable with existing standards. Recipes name th
 | **A2A (Google)** | Agent interaction protocol | 12 |
 | **LangGraph** | Agent framework — verified callers, signed and verified outgoing calls, caller-scoped tools | 31 |
 | **Cloud OIDC federation** | GitHub Actions OIDC, AWS IAM Roles Anywhere, GCP Workload Identity Federation, Azure Federated Credentials | 15, 19 |
-| **Edge runtimes** | Cloudflare Workers, Lambda@Edge, CloudFront Functions, Fastly Compute, Akamai EdgeWorkers, Vercel Edge, Netlify Edge | 10, 10a–10g, 32, 33 |
+| **Edge runtimes** | Cloudflare Workers, Lambda@Edge, CloudFront Functions, Fastly Compute, Akamai EdgeWorkers, Vercel Edge, Vercel Routing Middleware (Node.js), Netlify Edge | 10, 10a–10g, 32, 33 |
 | **Cloudflare Web Bot Auth** | Verified bot/agent traffic; DNSid as additional issuer | 24 |
 | **Agent discovery manifests** | A2A `/.well-known/agent.json`, OpenAI `/.well-known/ai-plugin.json`, MCP descriptors | 23 |
 | **C2PA** | Content provenance signing — DNSid-anchored issuer (experimental) | 25 |

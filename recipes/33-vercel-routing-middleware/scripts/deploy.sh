@@ -15,8 +15,8 @@
 # default and refuses every request without it. Optional settings
 # (ENV_SETTINGS in src/config.mjs, except DNSID_ALLOWED_HOSTS) are passed on
 # when set; DNSID_ALLOWED_HOSTS is rejected here because staged promotion
-# probes the deployment's *.vercel.app URL (configure custom domains and
-# DNSID_ALLOWED_HOSTS in Vercel after deploying). Everything is validated
+# probes the deployment's *.vercel.app URL. A custom-domain-only allowlist
+# in the project also blocks staged checks. Everything is validated
 # before anything is created.
 # State: $STATE_DIR/deployment.json (default .deploy/). Output: $DEPLOY_OUT
 # (default $STATE_DIR/deploy.json). DEPLOY_STOP_AFTER=create|deploy stops early
