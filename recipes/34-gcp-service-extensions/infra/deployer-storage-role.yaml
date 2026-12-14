@@ -1,0 +1,20 @@
+# The build bucket's part of the deployer's permissions (infra/deployer-role.yaml), granted with a condition so that it
+# applies only to buckets named dnsid-gse-* (the deployment's is <deployment name>-build):
+#
+#   gcloud iam roles create dnsidGseDeployerStorage --project=<project> --file=infra/deployer-storage-role.yaml
+#   gcloud projects add-iam-policy-binding <project> --member=user:<you> \
+#     --role=projects/<project>/roles/dnsidGseDeployerStorage \
+#     --condition='title=dnsid-gse buckets,expression=resource.name.startsWith("projects/_/buckets/dnsid-gse-")'
+#
+# UNTESTED: no deployment has used this role or its condition yet.
+title: DNSid GSE deployer, build bucket (untested starting point)
+description: Uploads build sources to and removes the DNSid Service Extensions recipe's build bucket.
+stage: ALPHA
+includedPermissions:
+  - storage.buckets.delete
+  - storage.buckets.getIamPolicy
+  - storage.buckets.setIamPolicy
+  - storage.objects.create
+  - storage.objects.delete
+  - storage.objects.get
+  - storage.objects.list
