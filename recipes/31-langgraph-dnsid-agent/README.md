@@ -55,7 +55,7 @@ DNSid replaces all three with one mechanism: each party proves who it is with a 
 - A clone of this repo
 - An API key for a model provider that supports tool calling (Anthropic, OpenAI, Google, …)
 
-Tested with dnsid-py v0.32.0, langchain 1.4.3, langgraph 1.2.12, Python 3.13. All versions are pinned in [`pyproject.toml`](pyproject.toml).
+Tested with dnsid-py v0.40.0, langchain 1.6.0, langgraph 1.3.3, Python 3.13. All versions are pinned in [`pyproject.toml`](pyproject.toml).
 
 ## Concepts
 

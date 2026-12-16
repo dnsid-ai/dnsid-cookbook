@@ -24,9 +24,8 @@ DNSid Local (`dnsid local up --zone test`), and a Claude login or
 `ANTHROPIC_API_KEY`.
 
 The Node.js minimum includes the emSign compromised-intermediate block. The
-DNSid SDKs stay at `0.24.2`: plugin `0.0.1` cannot bring a new identity online
-with SDK `0.31.0`. Upgrade them together when the plugin supports the new
-startup verification.
+DNSid SDKs stay on `0.34.x` to match plugin `0.0.2`. Keep them on the same
+minor version so the server and plugin share one `VerificationError` class.
 
 ```bash
 npm install

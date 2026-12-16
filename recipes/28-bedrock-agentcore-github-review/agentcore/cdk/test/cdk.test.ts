@@ -1,3 +1,4 @@
+import { transformAgentCoreJson } from '@aws/agentcore-cdk';
 import * as cdk from 'aws-cdk-lib';
 import { Template } from 'aws-cdk-lib/assertions';
 import { AgentCoreStack } from '../lib/cdk-stack';
@@ -7,20 +8,10 @@ import * as path from 'path';
 test('AgentCoreStack synthesizes with empty spec', () => {
   const app = new cdk.App();
   const stack = new AgentCoreStack(app, 'TestStack', {
-    spec: {
-      name: 'testproject',
-      version: 1,
-      managedBy: 'CDK' as const,
-      runtimes: [],
-      memories: [],
-      credentials: [],
-      evaluators: [],
-      onlineEvalConfigs: [],
-      policyEngines: [],
-      agentCoreGateways: [],
-      mcpRuntimeTools: [],
-      unassignedTargets: [],
-    },
+    application: transformAgentCoreJson(
+      { name: 'testproject', version: 2, managedBy: 'CDK', runtimes: [], agentCoreGateways: [] },
+      { projectRoot: path.resolve(__dirname, '../../..') }
+    ),
   });
   const template = Template.fromStack(stack);
   template.hasOutput('StackNameOutput', {
@@ -37,21 +28,10 @@ test('ReviewGateway authorizer binds the deployed bot subject and audience', () 
   process.env.REVIEW_GATEWAY_AUDIENCE = 'https://review.example.com/mcp';
   try {
     const stack = new AgentCoreStack(new cdk.App(), 'GatewayTest', {
-      spec: {
-        name: 'testproject',
-        version: 1,
-        managedBy: 'CDK',
-        runtimes: [],
-        memories: [],
-        credentials: [],
-        evaluators: [],
-        onlineEvalConfigs: [],
-        policyEngines: [],
-        agentCoreGateways: [],
-        mcpRuntimeTools: [],
-        unassignedTargets: [],
-      },
-      mcpSpec: { agentCoreGateways: [gateway] },
+      application: transformAgentCoreJson(
+        { name: 'testproject', version: 2, managedBy: 'CDK', runtimes: [], agentCoreGateways: [gateway] },
+        { projectRoot: path.resolve(__dirname, '../../..') }
+      ),
     });
     Template.fromStack(stack).hasResourceProperties('AWS::BedrockAgentCore::Gateway', {
       AuthorizerConfiguration: {

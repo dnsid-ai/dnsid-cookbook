@@ -1,97 +1,87 @@
 version: 2
 updates:
   - package-ecosystem: npm
-    directory: /recipes/32-cloudflare-workers
+    directories:
+      - /recipes/32-cloudflare-workers
+      - /recipes/28-bedrock-agentcore-github-review/agentcore/cdk
     schedule:
       interval: weekly
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 2
+    groups:
+      npm-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+      npm-major:
+        patterns: ["*"]
+        update-types: ["major"]
+
   - package-ecosystem: gomod
-    directory: /examples/plumbing-store
+    directories:
+      - /examples/plumbing-store
+      - /recipes/06b-go-http-stripe
+      - /recipes/29-dnsid-message-board
+      - /recipes/16-spiffe-federation/workloads
     schedule:
       interval: weekly
-    open-pull-requests-limit: 5
-  - package-ecosystem: gomod
-    directory: /recipes/06b-go-http-stripe
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 5
-  - package-ecosystem: gomod
-    directory: /recipes/29-dnsid-message-board
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 5
-  - package-ecosystem: npm
-    directory: /recipes/28-bedrock-agentcore-github-review/agentcore/cdk
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 2
+    groups:
+      gomod-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+      gomod-major:
+        patterns: ["*"]
+        update-types: ["major"]
+
   - package-ecosystem: pip
-    directory: /recipes/07-agentcore-gateway-mcp-image-poc
+    directories:
+      - /recipes/07-agentcore-gateway-mcp-image-poc
+      - /recipes/07b-agentcore-gateway-oidc-image
+      - /recipes/12-a2a-dnsid
+      - /recipes/30-agentcore-gateway-dnsid-oidc-orders
+      - /recipes/31-langgraph-dnsid-agent
+      - /recipes/28-bedrock-agentcore-github-review/app/GitHubReviewBot
+      - /recipes/28-bedrock-agentcore-github-review/app/audit_lambda
+      - /recipes/16-spiffe-federation
     schedule:
       interval: weekly
-    open-pull-requests-limit: 5
-  - package-ecosystem: pip
-    directory: /recipes/07b-agentcore-gateway-oidc-image
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 5
-  - package-ecosystem: pip
-    directory: /recipes/12-a2a-dnsid
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 5
-  - package-ecosystem: pip
-    directory: /recipes/30-agentcore-gateway-dnsid-oidc-orders
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 5
-  - package-ecosystem: pip
-    directory: /recipes/31-langgraph-dnsid-agent
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 5
-  - package-ecosystem: pip
-    directory: /recipes/28-bedrock-agentcore-github-review/app/GitHubReviewBot
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 5
-  - package-ecosystem: pip
-    directory: /recipes/28-bedrock-agentcore-github-review/app/audit_lambda
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 5
-  - package-ecosystem: pip
-    directory: /recipes/16-spiffe-federation
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 5
-  - package-ecosystem: gomod
-    directory: /recipes/16-spiffe-federation/workloads
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 5
-  - package-ecosystem: docker
-    directory: /recipes/16-spiffe-federation/workloads
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 5
-  # Recipe 16 pins the SPIRE server and agent images in two directories. spire-server and spire-agent are
-  # separate dependencies, so a SPIRE release can arrive as two PRs; tests/test_spire_versions.py fails each until
-  # both carry the same version. Maintainers coordinate them (combine the bumps) before merging either one.
+    open-pull-requests-limit: 2
+    groups:
+      pip-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+      pip-major:
+        patterns: ["*"]
+        update-types: ["major"]
+
   - package-ecosystem: docker
     directories:
+      - /recipes/16-spiffe-federation/workloads
       - /recipes/16-spiffe-federation/images/spire-server
       - /recipes/16-spiffe-federation/images/spire-agent
     schedule:
       interval: weekly
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 2
     groups:
       spire:
         patterns:
           - "*spiffe/spire-*"
         group-by: dependency-name
+      docker-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+      docker-major:
+        patterns: ["*"]
+        update-types: ["major"]
+
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
     open-pull-requests-limit: 2
+    groups:
+      github-actions-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+      github-actions-major:
+        patterns: ["*"]
+        update-types: ["major"]
