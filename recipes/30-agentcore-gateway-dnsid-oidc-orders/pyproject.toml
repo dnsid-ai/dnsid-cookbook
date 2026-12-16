@@ -12,12 +12,12 @@ requires-python = ">=3.11"
 dependencies = [
     "certifi>=2026.10.19",
     "urllib3>=2.8.0",
-    "boto3==1.43.117",
-    "dnsid @ git+https://github.com/dnsid-ai/dnsid-py@v0.29.1",
+    "boto3==1.44.23",
+    "dnsid @ git+https://github.com/dnsid-ai/dnsid-py@v0.40.0",
 ]
 
 [project.optional-dependencies]
-dev = ["pip==26.2.2", "pytest==9.1.1"]
+dev = ["pip==26.3.1", "pytest==9.2.0"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

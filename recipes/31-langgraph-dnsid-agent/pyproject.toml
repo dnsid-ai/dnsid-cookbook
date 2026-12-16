@@ -11,12 +11,12 @@ dependencies = [
     "urllib3>=2.8.0",
     "langchain-dnsid",
     "dnsid",
-    "langchain==1.4.3",
-    "langgraph==1.2.12",
-    "fastapi==0.142.2",
-    "uvicorn==0.54.0",
+    "langchain==1.6.0",
+    "langgraph==1.3.3",
+    "fastapi==0.168.0",
+    "uvicorn==0.56.0",
 ]
 
 [tool.uv.sources]
 langchain-dnsid = { path = "lib/langchain-dnsid", editable = true }
-dnsid = { git = "https://github.com/dnsid-ai/dnsid-py", tag = "v0.32.0" }
+dnsid = { git = "https://github.com/dnsid-ai/dnsid-py", tag = "v0.40.0" }
