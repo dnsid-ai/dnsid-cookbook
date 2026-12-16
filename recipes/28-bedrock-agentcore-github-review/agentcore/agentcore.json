@@ -1,7 +1,6 @@
 {
-  "$schema": "https://schema.agentcore.aws.dev/v1/agentcore.json",
   "name": "GitHubReviewBot",
-  "version": 1,
+  "version": 2,
   "managedBy": "CDK",
   "tags": {
     "agentcore:created-by": "agentcore-cli",
@@ -83,7 +82,5 @@
     }
   ],
   "policyEngines": [],
-  "configBundles": [],
-  "abTests": [],
-  "httpGateways": []
+  "configBundles": []
 }

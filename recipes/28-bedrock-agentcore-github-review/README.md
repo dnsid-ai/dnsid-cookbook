@@ -113,7 +113,8 @@ Review comment posted to PR:
 - Node.js 24.22.1+ on the 24.x line, or 26.12.1+ (for the AgentCore CLI; includes the emSign compromised-intermediate block)
 - AWS CLI with credentials for account `<AWS_ACCOUNT_ID>`, region `us-east-1`
 - AWS CDK: `npm install -g aws-cdk`
-- AgentCore CLI: `npm install -g @aws/agentcore`
+- AgentCore CLI: `npm install -g @aws/agentcore@1.7.0`
+- Replace `YOUR_AWS_ACCOUNT_ID` in `agentcore/aws-targets.json` with your 12-digit AWS account ID.
 - `dnsid` CLI for identity setup and manual invocation — authenticate with `dnsid auth login`
 - A server-side DNSid identity directory containing `config.json` and `private.jwk`; set `DNSID_CONFIG_DIR`
 - A GitHub App installed on the target org
