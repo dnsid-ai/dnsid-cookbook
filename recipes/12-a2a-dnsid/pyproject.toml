@@ -11,8 +11,8 @@ dependencies = [
     "urllib3>=2.8.0",
     "dnsid @ git+https://github.com/dnsid-ai/dnsid-py@v0.40.0",
     "a2a-sdk==1.4.1",
-    "fastapi==0.167.0",
+    "fastapi==0.168.0",
     "uvicorn==0.56.0",
     "dnspython==2.9.2",
-    "sse-starlette==3.7.1",
+    "sse-starlette==3.7.3",
 ]
