@@ -438,7 +438,7 @@ wheels = [
 
 [[package]]
 name = "fastapi"
-version = "0.167.0"
+version = "0.168.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "annotated-doc" },
@@ -449,9 +449,9 @@ dependencies = [
     { name = "typing-extensions" },
     { name = "typing-inspection" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/49/30/9373e95567a79f52586378b4465414ff3bd0459345e96040df6ae83552f2/fastapi-0.167.0.tar.gz", hash = "sha256:824ab1a0aaed21e2bfea98c9e4b77e673d5d75a26e7e2d61c599319b822cd432", size = 563190, upload-time = "2026-12-10T18:07:19.052Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/55/bd/f8baf322449c82a5482d7a14255fead0ce1f8466e7c609f905270c8a3f2c/fastapi-0.168.0.tar.gz", hash = "sha256:7f7f382445916c61eea70106ba4929099f661c17caf63f4e1d05e8013ec4e78d", size = 565019, upload-time = "2026-12-11T22:46:17.484Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/fb/fa/540a57fbe350fd72845ba9a037643ae7d99152a8dbf62d31904a5b802d7e/fastapi-0.167.0-py3-none-any.whl", hash = "sha256:22199e232db1f211319e78da9a3eaea1ed18e1060d9c712d194f430a86cf68da", size = 161793, upload-time = "2026-12-10T18:07:17.745Z" },
+    { url = "https://files.pythonhosted.org/packages/cb/0a/9fed16b3e438813648fab616ec85298f2b2293c6dc2fd489a3d31c7186b4/fastapi-0.168.0-py3-none-any.whl", hash = "sha256:9f16e57ab409c564c4e344bc40630150a37777f68166e83cac170ec23617bc98", size = 162023, upload-time = "2026-12-11T22:46:15.92Z" },
 ]
 
 [[package]]
@@ -810,8 +810,8 @@ requires-dist = [
     { name = "certifi", specifier = ">=2026.10.19" },
     { name = "dnsid", git = "https://github.com/dnsid-ai/dnsid-py?rev=v0.40.0" },
     { name = "dnspython", specifier = "==2.9.2" },
-    { name = "fastapi", specifier = "==0.167.0" },
-    { name = "sse-starlette", specifier = "==3.7.1" },
+    { name = "fastapi", specifier = "==0.168.0" },
+    { name = "sse-starlette", specifier = "==3.7.3" },
     { name = "urllib3", specifier = ">=2.8.0" },
     { name = "uvicorn", specifier = "==0.56.0" },
 ]
@@ -842,15 +842,15 @@ wheels = [
 
 [[package]]
 name = "sse-starlette"
-version = "3.7.1"
+version = "3.7.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "anyio" },
     { name = "starlette" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/12/c0/eb8c9eec5c0e29ce2a1c4d4654ddfb06c77b52b4db63ab40226198456be6/sse_starlette-3.7.1.tar.gz", hash = "sha256:9a8256e3e80a0fdc8d1dec14f2bb0b3f304c99f23a6d4d26c61ff50145761597", size = 45764, upload-time = "2026-11-22T19:19:59.535Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/14/4b/f057a8e2cb6ac9cd8beb38d329b58a7a33292f077135d58dc70be6c89068/sse_starlette-3.7.3.tar.gz", hash = "sha256:7196843c24679b117b20bdd739a800eb62e908490f991725d7982e1b16eb6fca", size = 46494, upload-time = "2026-12-13T11:30:11.155Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/78/4d/6b0380b7dbb965b84c3368c0bfd85aa6ba1b9b825e9b8f42b8643efbab11/sse_starlette-3.7.1-py3-none-any.whl", hash = "sha256:c1bb3af0508c6c24cd4ab6257047654bbec01456a424bed36b36e8020cd7a37f", size = 18969, upload-time = "2026-11-22T19:19:58.344Z" },
+    { url = "https://files.pythonhosted.org/packages/c1/e9/cf1ef92462cc986586d69da467c45f89e962331b51d2cad7a3b35fa81852/sse_starlette-3.7.3-py3-none-any.whl", hash = "sha256:e68c58cd3d49b51b919038453ef7783b700e4856c1d0578efeec73eff0165f02", size = 19167, upload-time = "2026-12-13T11:30:09.771Z" },
 ]
 
 [[package]]
