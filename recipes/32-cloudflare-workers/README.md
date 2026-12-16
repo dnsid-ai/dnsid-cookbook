@@ -53,7 +53,7 @@ HTTP signatures prove that a request came from a particular key. DNSid supplies 
 - The `dnsid` CLI with second-level local identity support and custom local ports.
 - A clone of this cookbook.
 
-The SDK packages are pinned to 0.34.0. Wrangler and Miniflare, the local Worker runtime, are locked in `package-lock.json`. Local verification needs no Cloudflare account.
+The SDK packages are pinned to 0.41.0. Wrangler and Miniflare, the local Worker runtime, are locked in `package-lock.json`. Local verification needs no Cloudflare account.
 
 ## Concepts
 
