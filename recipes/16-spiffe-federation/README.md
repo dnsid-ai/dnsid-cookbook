@@ -54,7 +54,7 @@ DNSid provides identity evidence. Acme decides whether to federate.
 - A clone of this repo
 - Free host ports: **443** (the DNSid local registry's HTTPS proxy), 7963, 7965, 18080–18082, 18085, 18090 and 18443, all on 127.0.0.1. Only one DNSid local registry can hold port 443 at a time.
 
-Tested with `dnsid` CLI 2026.10.29-537b773, dnsid-py v0.36.0, SPIRE 1.15.5 and Python 3.11, 3.13 and 3.14. Python dependencies are pinned in [`pyproject.toml`](pyproject.toml), SPIRE in [`images/`](images/).
+Tested with `dnsid` CLI f72ffe3, dnsid-py v0.40.0, SPIRE 1.16.1 and Python 3.12.14. Python dependencies are pinned in [`pyproject.toml`](pyproject.toml), SPIRE in [`images/`](images/).
 
 ## Concepts
 
