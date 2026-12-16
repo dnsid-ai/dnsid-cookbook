@@ -46,6 +46,16 @@ cleanup() {
 trap cleanup EXIT
 kill_our_processes
 
+# The SDK checks each identity at startup, before the local DNS reload may have finished.
+dns_server=$("${DNSID_CLI}" local run stripe -- printenv DNSID_DNS_SERVER)
+for domain in "${STRIPE_DOMAIN}" "${WRITER_DOMAIN}"; do
+    for attempt in {1..30}; do
+        dig @"${dns_server%:*}" -p "${dns_server##*:}" "_dnsid.${domain}" TXT +short | grep -q 'v=dnsid' && break
+        [[ $attempt -lt 30 ]] || fail "_dnsid.${domain} TXT did not resolve"
+        sleep 1
+    done
+done
+
 echo "==> starting fake-Stripe as ${STRIPE_DOMAIN}"
 "${DNSID_CLI}" local run stripe --upstream "http://localhost:${STRIPE_PORT}" -- \
     env WRITER_DOMAINS="${WRITER_DOMAIN}" "${PWD}/bin/server" >"${STRIPE_LOG}" 2>&1 &
