@@ -10,21 +10,21 @@
     "test:e2e": "npm run build:check && node --test --test-concurrency=1 --test-timeout=900000 test/e2e/flow.test.ts"
   },
   "dependencies": {
-    "@dnsid-ai/http-signatures": "0.41.0",
-    "@dnsid-ai/log-c2sp-tlog": "0.41.0",
-    "@dnsid-ai/protocol": "0.41.0",
-    "@dnsid-ai/sdk": "0.41.0",
+    "@dnsid-ai/http-signatures": "0.43.0",
+    "@dnsid-ai/log-c2sp-tlog": "0.43.0",
+    "@dnsid-ai/protocol": "0.43.0",
+    "@dnsid-ai/sdk": "0.43.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@cloudflare/vitest-plugin": "^1.12.0",
+    "@cloudflare/vitest-plugin": "^1.13.0",
     "@cloudflare/workers-types": "^5.20261209.1",
     "@types/node": "^26.6.12",
-    "jose": "^6.2.14",
-    "miniflare": "^5.20261023.3-beta",
-    "typescript": "^7.0.2",
+    "jose": "^6.3.1",
+    "miniflare": "^5.20261216.0",
+    "typescript": "^7.1.2",
     "undici": "^8.12.3",
     "vitest": "^5.1.2",
-    "wrangler": "^4.156.0"
+    "wrangler": "^4.176.0"
   }
 }
