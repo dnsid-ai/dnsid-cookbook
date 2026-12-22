@@ -14,5 +14,5 @@ dependencies = [
     "fastapi==0.168.0",
     "uvicorn==0.56.0",
     "dnspython==2.9.2",
-    "sse-starlette==3.7.3",
+    "sse-starlette==4.0.1",
 ]
